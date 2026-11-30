@@ -1,7 +1,5 @@
 # Identity
 
-Day 3. Fill in from the identity worksheet.
-
 
 ## Nehan — The Keeper of Tomorrow
 
