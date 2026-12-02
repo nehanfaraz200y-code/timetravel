@@ -104,6 +104,8 @@ main { min-height: 0; }
 @media (prefers-reduced-motion:reduce) { .light-breathe,.moth {animation:none} }
 @media (max-width:820px) { .art-frame { width:min(100%,70vh); } }
 
-.art-off, .art-on { animation: ambient-light 9s ease-in-out infinite alternate; }
+.flow-image { filter: url(#light-flow); }
+.motion-filter { position:absolute; width:0; height:0; overflow:hidden; }
+.filament-protect { mask-image: radial-gradient(ellipse 25% 34% at 50% 64%, black 42%, transparent 80%); }
 @keyframes ambient-light { from { filter: brightness(.96); } to { filter: brightness(1.04); } }
-@media (prefers-reduced-motion: reduce) { .art-off, .art-on { animation:none; } }
+@media (prefers-reduced-motion: reduce) { .flow-image { filter:none; } }
