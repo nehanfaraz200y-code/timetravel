@@ -7,16 +7,16 @@ export function draw(pen, p, chance, page) {
   function color(r,g,b) { return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')'; }
   // Thread-like waves flow across the image. The same seed gives the same
   // arrangement, while time changes their curves and their gentle pulse.
-  for (var band = 0; band < 8; band++) {
-    var base = h * (.08 + band * .115), phase = chance.range(0, 6.28);
+  for (var band = 0; band < 11; band++) {
+    var base = h * (-.10 + band * .115), phase = chance.range(0, 6.28);
     var amp = chance.range(18, 37), freq = chance.range(.009, .015);
-    for (var j = 0; j < 20; j++) {
-      var points = [], blue = band % 3 === 2 || (band % 3 === 0 && j > 14);
+    for (var j = 0; j < 40; j++) {
+      var points = [], blue = band % 3 === 2 || (band % 3 === 0 && j > 29);
       var pulse = .85 + .15 * Math.sin(t * .5 + band);
-      var bright = (0.48 + intensity * .5) * pulse * (j % 7 === 0 ? 1.5 : .7);
-      pen.layer(blue ? 'blue-waves' : 'amber-waves').stroke(blue ? color(9*bright, 108*bright, 190*bright) : color(190*bright, 68*bright, 9*bright)).weight(j % 7 === 0 ? .40 : .15);
+      var bright = (0.50 + intensity * .75) * pulse * (j % 10 === 0 ? 1.8 : .82);
+      pen.layer(blue ? 'blue-waves' : 'amber-waves').stroke(blue ? color(9*bright, 108*bright, 190*bright) : color(190*bright, 68*bright, 9*bright)).weight(j % 10 === 0 ? .55 : .20);
       for (var x = -3; x <= w + 3; x += 3) {
-        var v = base + (j-10)*1.3 + amp*Math.sin(x*freq + phase + t*.13 + j*.045) + 13*Math.sin(x*.018 - t*.12 + band);
+        var v = base + (j-20)*.72 + amp*Math.sin(x*freq + phase + t*.13 + j*.045) + 13*Math.sin(x*.018 - t*.12 + band);
         points.push([x, v]);
       }
       pen.polyline(points);
@@ -34,6 +34,8 @@ export function draw(pen, p, chance, page) {
   }
   if(level > .05) {
     var flicker=.88+.12*Math.sin(t*1.1), glow=(.30 + .35*level)*flicker;
+    pen.stroke('rgba(255,108,0,0.06)').weight(25).polyline(coil);
+    pen.stroke('rgba(255,108,0,0.12)').weight(13).polyline(coil);
     pen.stroke(color(100*glow,35*glow,2)).weight(5).polyline(coil);
     pen.stroke(color(220*glow,82*glow,5)).weight(2.2).polyline(coil);
     pen.stroke(level>1.7?'#ffe1a0':'#d58a35').weight(.65).polyline(coil);
