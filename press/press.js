@@ -62,12 +62,12 @@ function buildControls() {
 // ---------- render ----------
 function schedule() { clearTimeout(timer); timer = setTimeout(draw, 30); }
 function draw() {
-  var t0 = performance.now(), r;
-  try { r = render(config, Object.assign({}, values, { time: animationTime, light: currentLight }), seed); }
-  catch (e) { $("stage").innerHTML = '<p class="status">The system stopped with an error: ' + e.message + "</p>"; console.error(e); return; }
-  $("stage").innerHTML = r.svg;
-  var ms = Math.round(performance.now() - t0);
-  $("status").textContent = "seed " + seed + " · " + r.count + " marks · " + r.page.width + " × " + r.page.height + " mm · " + ms + " ms";
+  var stage = $("stage");
+  if (!stage.querySelector('.art-frame')) {
+    stage.innerHTML = '<div class="art-frame" role="img" aria-label="A glowing filament surrounded by flowing orange and blue lines and two moths"><img class="art-off" src="src/off.png" alt=""><img class="art-on" src="src/on.png" alt=""><div class="light-breathe"></div><img class="moth moth-left" src="src/on.png" alt=""><img class="moth moth-right" src="src/on.png" alt=""></div>';
+  }
+  stage.querySelector('.art-frame').style.setProperty('--light', Math.max(0, Math.min(1, currentLight / 2)));
+  $("status").textContent = currentLight < .1 ? "Dark · light is off" : currentLight < 1.5 ? "Awakening · light is growing" : "Illuminated · moths in flight";
   $("seed").value = seed;
   writeHash();
 }
@@ -78,23 +78,32 @@ function save(blob, name) {
   var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
+// Export the same image-based frame that is shown on screen.
+function imageData(path) {
+  return fetch(path).then(function (r) { if (!r.ok) throw new Error('Image unavailable'); return r.blob(); }).then(function (blob) {
+    return new Promise(function(resolve, reject) { var f=new FileReader(); f.onload=function(){resolve(f.result)}; f.onerror=reject; f.readAsDataURL(blob); });
+  });
+}
+function snapshotSVG() {
+  var opacity = Math.max(0, Math.min(1, currentLight / 2));
+  return Promise.all([imageData('src/off.png'), imageData('src/on.png')]).then(function(images) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1254" height="1254" viewBox="0 0 1254 1254"><image width="1254" height="1254" xlink:href="' + images[0] + '"/><image width="1254" height="1254" opacity="' + opacity + '" xlink:href="' + images[1] + '"/></svg>';
+  });
+}
 function downloadSVG() {
-  var r = render(config, Object.assign({}, values, { time: animationTime, light: currentLight }), seed);
-  save(new Blob([r.plotSVG], { type: "image/svg+xml" }), fileName(config, values, seed, 1) + ".svg");
+  snapshotSVG().then(function(svg){save(new Blob([svg],{type:'image/svg+xml'}),'filament-stage-' + values.light + '.svg');}).catch(function(){alert('Could not export the artwork.');});
 }
 function downloadPNG() {
-  var r = render(config, Object.assign({}, values, { time: animationTime, light: currentLight }), seed), ppi = +$("ppi").value;
-  var w = Math.round(r.page.width / 25.4 * ppi), h = Math.round(r.page.height / 25.4 * ppi);
-  if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
-  var btn = $("dl-png"), old = btn.textContent; btn.textContent = "Rendering…";
-  var img = new Image(), url = URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" }));
-  img.onload = function () {
-    var c = document.createElement("canvas"); c.width = w; c.height = h;
-    var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
-    c.toBlob(function (b) { btn.textContent = old; if (b) save(b, fileName(config, values, seed, 1) + "_" + ppi + "ppi.png"); else alert("This browser couldn't make an image that large. Try a lower resolution."); }, "image/png");
-  };
-  img.onerror = function () { btn.textContent = old; alert("Couldn't render the PNG."); };
-  img.src = url;
+  var button=$('dl-png'), previous=button.textContent; button.textContent='Rendering…';
+  snapshotSVG().then(function(svg) {
+    var url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})), image=new Image();
+    image.onload=function() {
+      var canvas=document.createElement('canvas'); canvas.width=1254; canvas.height=1254;
+      canvas.getContext('2d').drawImage(image,0,0); URL.revokeObjectURL(url);
+      canvas.toBlob(function(blob){button.textContent=previous;if(blob)save(blob,'filament-stage-'+values.light+'.png');},'image/png');
+    };
+    image.onerror=function(){URL.revokeObjectURL(url);button.textContent=previous;alert('Could not export the artwork.');}; image.src=url;
+  }).catch(function(){button.textContent=previous;alert('Could not export the artwork.');});
 }
 
 // ---------- sheet ----------
