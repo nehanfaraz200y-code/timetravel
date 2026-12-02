@@ -4,7 +4,7 @@
 import { render, defaults, fileName } from "./core.js";
 
 var $ = function (id) { return document.getElementById(id); };
-var config, values, seed, sheetStart = 1, timer;
+var config, values, seed, sheetStart = 1, timer, animationTime = 0, currentLight = 0;
 
 function readHash() {
   var h = new URLSearchParams(location.hash.slice(1)), v = {};
@@ -63,7 +63,7 @@ function buildControls() {
 function schedule() { clearTimeout(timer); timer = setTimeout(draw, 30); }
 function draw() {
   var t0 = performance.now(), r;
-  try { r = render(config, values, seed); }
+  try { r = render(config, Object.assign({}, values, { time: animationTime, light: currentLight }), seed); }
   catch (e) { $("stage").innerHTML = '<p class="status">The system stopped with an error: ' + e.message + "</p>"; console.error(e); return; }
   $("stage").innerHTML = r.svg;
   var ms = Math.round(performance.now() - t0);
@@ -79,11 +79,11 @@ function save(blob, name) {
   document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
 function downloadSVG() {
-  var r = render(config, values, seed);
+  var r = render(config, Object.assign({}, values, { time: animationTime, light: currentLight }), seed);
   save(new Blob([r.plotSVG], { type: "image/svg+xml" }), fileName(config, values, seed, 1) + ".svg");
 }
 function downloadPNG() {
-  var r = render(config, values, seed), ppi = +$("ppi").value;
+  var r = render(config, Object.assign({}, values, { time: animationTime, light: currentLight }), seed), ppi = +$("ppi").value;
   var w = Math.round(r.page.width / 25.4 * ppi), h = Math.round(r.page.height / 25.4 * ppi);
   if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
   var btn = $("dl-png"), old = btn.textContent; btn.textContent = "Rendering…";
@@ -155,11 +155,24 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   var h = readHash();
   config.params.forEach(function (p) { if (h[p.key] != null) values[p.key] = coerce(p, h[p.key]); });
   seed = String(h.seed || config.seed || 1);
+  currentLight = Number(values.light) || 0;
   $("identity").textContent = config.identity || "Untitled identity";
   $("title").textContent = (config.title || "") + (config.paper && config.paper.name ? " · " + config.paper.name : "");
   document.title = (config.identity || "Press") + " · " + (config.title || "Computationally Yours");
   var repo = repoURL(); if (repo) $("repo-link").href = repo; else $("repo-link").remove();
   buildControls(); draw();
+  // Draw at a modest frame rate, and pause when the tab is hidden.
+  var lastFrame = 0;
+  function animate(now) {
+    if (!document.hidden && !$('tab-press').hidden && now - lastFrame >= 80) {
+      animationTime = now / 1000; lastFrame = now;
+      currentLight += ((Number(values.light) || 0) - currentLight) * 0.12;
+      if (Math.abs(currentLight - (Number(values.light) || 0)) < 0.01) currentLight = Number(values.light) || 0;
+      draw();
+    }
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
 
   $("seed").addEventListener("change", function () { setSeed($("seed").value.trim() || "1"); });
   $("seed-prev").addEventListener("click", function () { var n = parseInt(seed, 10); setSeed(isNaN(n) ? 1 : Math.max(1, n - 1)); });
