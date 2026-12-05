@@ -2,7 +2,7 @@
   "title": "Untitled system",
   "identity": "[Identity name]",
   "paper": { "name": "A2", "width": 420, "height": 594, "margin": 20 },
-  "background": "#f7f4ea",
+  "background": "#000000",
   "seed": 1,
   "params": [
     { "key": "light",    "label": "Light: off / awakening / lit", "type": "range", "min": 0, "max": 2, "step": 1, "value": 0, "reason": "" },
