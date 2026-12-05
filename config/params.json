@@ -5,6 +5,7 @@
   "background": "#f7f4ea",
   "seed": 1,
   "params": [
+    { "key": "light",    "label": "Light: off / awakening / lit", "type": "range", "min": 0, "max": 2, "step": 1, "value": 0, "reason": "" },
     { "key": "rows",     "label": "Rows",        "type": "range",  "min": 4,   "max": 160, "step": 1,    "value": 48,   "reason": "Why the identity draws this many. Write your reason here." },
     { "key": "scale",    "label": "Field scale", "type": "range",  "min": 0.2, "max": 8,   "step": 0.1,  "value": 1.6,  "reason": "" },
     { "key": "drift",    "label": "Drift",       "type": "range",  "min": 0,   "max": 4,   "step": 0.05, "value": 1.2,  "reason": "" },
