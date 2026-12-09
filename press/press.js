@@ -63,7 +63,7 @@ function buildControls() {
 function schedule() { clearTimeout(timer); timer = setTimeout(draw, 30); }
 function draw() {
   var t0 = performance.now(), r;
-  try { r = render(config, values, seed); }
+  try { r = render(config, Object.assign({}, values, { time: performance.now() / 1000 }), seed); }
   catch (e) { $("stage").innerHTML = '<p class="status">The system stopped with an error: ' + e.message + "</p>"; console.error(e); return; }
   $("stage").innerHTML = r.svg;
   var ms = Math.round(performance.now() - t0);
@@ -160,6 +160,8 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   document.title = (config.identity || "Press") + " · " + (config.title || "Computationally Yours");
   var repo = repoURL(); if (repo) $("repo-link").href = repo; else $("repo-link").remove();
   buildControls(); draw();
+  // Redraw the same seeded strands over time while the press is visible.
+  setInterval(function () { if (!$('tab-press').hidden && !document.hidden) draw(); }, 120);
 
   $("seed").addEventListener("change", function () { setSeed($("seed").value.trim() || "1"); });
   $("seed-prev").addEventListener("click", function () { var n = parseInt(seed, 10); setSeed(isNaN(n) ? 1 : Math.max(1, n - 1)); });
