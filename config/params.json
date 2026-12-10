@@ -1,10 +1,13 @@
 {
-  "title": "Return to the Filament",
+  "title": "Lines into Light",
   "identity": "Thomas Edison",
-  "paper": { "name": "Square", "width": 420, "height": 420, "margin": 0 },
-  "background": "#05070c",
+  "paper": {
+    "name": "A2",
+    "width": 420,
+    "height": 594,
+    "margin": 20
+  },
+  "background": "#071425",
   "seed": 1,
-  "params": [
-    { "key": "light", "label": "Light · off / awakening / illuminated", "type": "range", "min": 0, "max": 2, "step": 1, "value": 0, "reason": "Move from darkness to the full glow of the filament." }
-  ]
+  "params": []
 }
