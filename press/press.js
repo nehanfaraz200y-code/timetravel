@@ -4,7 +4,7 @@
 import { render, defaults, fileName } from "./core.js";
 
 var $ = function (id) { return document.getElementById(id); };
-var config, values, seed, sheetStart = 1, timer;
+var config, values, seed, sheetStart = 1, timer, formationStart;
 
 function readHash() {
   var h = new URLSearchParams(location.hash.slice(1)), v = {};
@@ -61,11 +61,38 @@ function buildControls() {
 
 // ---------- render ----------
 function schedule() { clearTimeout(timer); timer = setTimeout(draw, 30); }
+function smooth(n) { n = Math.max(0, Math.min(1, n)); return n * n * (3 - 2 * n); }
+function revealFormation(svg, t, width, height) {
+  if (t >= 18) return;
+  var left = width * 0.32, right = width * 0.68;
+  var limit = t < 4 ? left * smooth(t / 4) :
+    t < 14 ? left + (right - left) * smooth((t - 4) / 10) :
+    right + (width - right) * smooth((t - 14) / 4);
+  var ns = 'http://www.w3.org/2000/svg', defs = document.createElementNS(ns, 'defs');
+  svg.insertBefore(defs, svg.firstChild);
+  ['orange-lines', 'blue-lines'].forEach(function (layer, group) {
+    svg.querySelectorAll('#' + layer + ' polyline').forEach(function (line, index) {
+      var phase = Math.max(0, Math.min(1, t / 18));
+      var rank = Math.floor(index / 3);
+      var lead = ((rank * 17 + group * 11) % 23 - 11) * 4;
+      var edge = Math.max(0, Math.min(width, limit + lead * Math.sin(Math.PI * phase)));
+      var clip = document.createElementNS(ns, 'clipPath');
+      var rect = document.createElementNS(ns, 'rect');
+      clip.id = 'flow-' + group + '-' + index;
+      rect.setAttribute('width', edge); rect.setAttribute('height', height);
+      clip.appendChild(rect); defs.appendChild(clip);
+      line.setAttribute('clip-path', 'url(#' + clip.id + ')');
+      var density = Math.max(0, Math.min(1, (t - 0.1) / 14));
+      if (((index * 37 + group * 13) % 101) / 100 > 0.15 + density * 0.85) line.style.display = 'none';
+    });
+  });
+}
 function draw() {
-  var t0 = performance.now(), r;
-  try { r = render(config, Object.assign({}, values, { time: performance.now() / 1000 }), seed); }
+  var t0 = performance.now(), r, elapsed = Math.max(0, (t0 - formationStart) / 1000 - 0.7);
+  try { r = render(config, Object.assign({}, values, { time: t0 / 1000, formation: smooth(elapsed / 18) }), seed); }
   catch (e) { $("stage").innerHTML = '<p class="status">The system stopped with an error: ' + e.message + "</p>"; console.error(e); return; }
   $("stage").innerHTML = r.svg;
+  revealFormation($('stage').querySelector('svg'), elapsed, r.page.width, r.page.height);
   var ms = Math.round(performance.now() - t0);
   $("status").textContent = "seed " + seed + " · " + r.count + " marks · " + r.page.width + " × " + r.page.height + " mm · " + ms + " ms";
   $("seed").value = seed;
@@ -159,6 +186,7 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   $("title").textContent = (config.title || "") + (config.paper && config.paper.name ? " · " + config.paper.name : "");
   document.title = (config.identity || "Press") + " · " + (config.title || "Computationally Yours");
   var repo = repoURL(); if (repo) $("repo-link").href = repo; else $("repo-link").remove();
+  formationStart = performance.now();
   buildControls(); draw();
   // Redraw the same seeded strands over time while the press is visible.
   setInterval(function () { if (!$('tab-press').hidden && !document.hidden) draw(); }, 120);

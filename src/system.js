@@ -27,6 +27,9 @@ export function draw(pen, p, chance, page) {
         drawnX += taper * 5 * Math.cos(turn);
         y = cy + taper * (bend + (22 * swell + coilOffset * 5) * Math.sin(turn));
       }
+      // The strands drift gently as the filament emerges.
+      var forming = 1 - (p.formation == null ? 1 : p.formation);
+      y += forming * 13 * Math.sin(Math.PI * x / w) * Math.sin(x / w * 5 - time * 0.4 + phase);
       points.push([drawnX, y]);
     }
     pen.layer(blue ? 'blue-lines' : 'orange-lines').stroke(colour)
@@ -54,34 +57,4 @@ export function draw(pen, p, chance, page) {
       .weight(k % 9 === 0 ? 0.3 : 0.15).polyline(centre);
   }
 
-  // Each red strand follows one turn before continuing down the page.
-  for (var loop = 0; loop < 11; loop++) {
-  for (var colourIndex = 0; colourIndex < 2; colourIndex++) {
-  var joining = [], winding = [];
-  for (var a = 0; a <= 60; a++) {
-    var u = Math.min(1, 0.015 + loop / 11 + (0.105 - 0.015) * a / 60);
-    var taper = Math.pow(Math.sin(Math.PI * u), 0.4);
-    var swell = 1 + 0.18 * Math.sin(u * Math.PI * 3 + 0.5);
-    var bend = 5 * Math.sin(u * Math.PI * 2 - 0.6 + time * 0.08);
-    var turn = u * Math.PI * 22 + colourIndex * 0.14 - time * 0.5;
-    winding.push([left + u * (right - left) + taper * 5 * Math.cos(turn),
-      cy + taper * (bend + 22 * swell * Math.sin(turn))]);
-  }
-  for (var a = 0; a <= 50; a++) {
-    var t = a / 50, ease = t * t * (3 - 2 * t);
-    var startX = w * Math.min(1, Math.max(0, (loop + (colourIndex ? 0.35 : -0.35)) / 10));
-    var flow = 12 * Math.sin(Math.PI * t) * Math.sin(time * 0.23 + loop * 0.55 + colourIndex * 0.6 + t * 3);
-    joining.push([startX + (winding[0][0] - startX) * ease + flow, winding[0][1] * t]);
-  }
-  joining = joining.concat(winding.slice(1));
-  var last = winding[winding.length - 1];
-  for (var a = 1; a <= 50; a++) {
-    var t = a / 50, ease = t * t * (3 - 2 * t);
-    var finishX = w * Math.min(1, Math.max(0, (loop + (colourIndex ? -0.35 : 0.35)) / 10));
-    var flow = 12 * Math.sin(Math.PI * t) * Math.sin(time * 0.23 + loop * 0.55 + colourIndex * 0.6 + t * 3 + 1.4);
-    joining.push([last[0] + (finishX - last[0]) * ease + flow, last[1] + (h - last[1]) * t]);
-  }
-  pen.layer('joining-red').stroke('#ff3025').weight(0.35).polyline(joining);
-  }
-  }
 }
