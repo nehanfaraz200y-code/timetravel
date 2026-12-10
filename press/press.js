@@ -87,12 +87,65 @@ function revealFormation(svg, t, width, height) {
     });
   });
 }
+// A small animated texture sits behind the vector drawing.
+var texture = document.createElement('canvas');
+texture.width = 150; texture.height = 212;
+var textureContext = texture.getContext('2d');
+var texturePixels = textureContext.createImageData(texture.width, texture.height);
+function addAtmosphere(svg, time, width, height) {
+  var w = texture.width, h = texture.height, pixels = texturePixels.data;
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var nx = x / w, ny = y / h;
+    var a = Math.sin(nx * 8 + Math.sin(ny * 5 - time * 0.13) * 1.8 + time * 0.1);
+    var b = Math.sin(ny * 9 + Math.cos(nx * 5 + time * 0.09) * 1.6 - time * 0.12);
+    var c = Math.sin((nx + ny) * 15 + Math.sin(nx * 6 - ny * 4 + time * 0.11));
+    var cloud = Math.max(0, Math.min(1, 0.5 + a * 0.18 + b * 0.18 + c * 0.07));
+    var pulse = 0.5 + 0.5 * Math.sin(time * 0.07 + nx * 2 - ny * 1.5);
+    var i = (y * w + x) * 4;
+    pixels[i] = 3 + cloud * 5 + pulse * 2;
+    pixels[i + 1] = 9 + cloud * 16 + pulse * 3;
+    pixels[i + 2] = 20 + cloud * 28 + pulse * 8;
+    pixels[i + 3] = 255;
+  }
+  textureContext.putImageData(texturePixels, 0, 0);
+  var ns = 'http://www.w3.org/2000/svg', image = document.createElementNS(ns, 'image');
+  image.setAttribute('width', width); image.setAttribute('height', height);
+  image.setAttribute('href', texture.toDataURL('image/png'));
+  svg.insertBefore(image, svg.querySelector('g'));
+}
+function addWireHighlights(svg, time) {
+  var ns = 'http://www.w3.org/2000/svg', defs = document.createElementNS(ns, 'defs');
+  svg.insertBefore(defs, svg.firstChild);
+  function gradient(id, colour, shine) {
+    var g = document.createElementNS(ns, 'linearGradient'), start = ((time * 13) % 560) - 140;
+    g.id = id; g.setAttribute('gradientUnits', 'userSpaceOnUse');
+    g.setAttribute('x1', start); g.setAttribute('x2', start + 140);
+    g.setAttribute('y1', '0'); g.setAttribute('y2', '0');
+    [['0%', colour], ['38%', colour], ['50%', shine], ['62%', colour], ['100%', colour]].forEach(function (pair) {
+      var stop = document.createElementNS(ns, 'stop');
+      stop.setAttribute('offset', pair[0]); stop.setAttribute('stop-color', pair[1]); g.appendChild(stop);
+    });
+    defs.appendChild(g);
+  }
+  gradient('orange-metal', '#ed681b', '#fff0d5');
+  gradient('blue-metal', '#198be1', '#e5fbff');
+  ['orange-lines', 'blue-lines'].forEach(function (layer, group) {
+    svg.querySelectorAll('#' + layer + ' polyline').forEach(function (line, index) {
+      if (index % 3 !== 0) return;
+      line.setAttribute('stroke', group ? 'url(#blue-metal)' : 'url(#orange-metal)');
+      line.setAttribute('stroke-width', Math.max(0.28, Number(line.getAttribute('stroke-width'))));
+    });
+  });
+}
 function draw() {
   var t0 = performance.now(), r, elapsed = Math.max(0, (t0 - formationStart) / 1000 - 0.7);
   try { r = render(config, Object.assign({}, values, { time: t0 / 1000, formation: smooth(elapsed / 18) }), seed); }
   catch (e) { $("stage").innerHTML = '<p class="status">The system stopped with an error: ' + e.message + "</p>"; console.error(e); return; }
   $("stage").innerHTML = r.svg;
-  revealFormation($('stage').querySelector('svg'), elapsed, r.page.width, r.page.height);
+  var svg = $('stage').querySelector('svg');
+  addAtmosphere(svg, t0 / 1000, r.page.width, r.page.height);
+  addWireHighlights(svg, t0 / 1000);
+  revealFormation(svg, elapsed, r.page.width, r.page.height);
   var ms = Math.round(performance.now() - t0);
   $("status").textContent = "seed " + seed + " · " + r.count + " marks · " + r.page.width + " × " + r.page.height + " mm · " + ms + " ms";
   $("seed").value = seed;
@@ -114,7 +167,8 @@ function downloadPNG() {
   var w = Math.round(r.page.width / 25.4 * ppi), h = Math.round(r.page.height / 25.4 * ppi);
   if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
   var btn = $("dl-png"), old = btn.textContent; btn.textContent = "Rendering…";
-  var img = new Image(), url = URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" }));
+  var snapshot = new XMLSerializer().serializeToString($('stage').querySelector('svg'));
+  var img = new Image(), url = URL.createObjectURL(new Blob([snapshot], { type: "image/svg+xml" }));
   img.onload = function () {
     var c = document.createElement("canvas"); c.width = w; c.height = h;
     var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);

@@ -16,7 +16,8 @@ export function draw(pen, p, chance, page) {
       if (x < left || x > right) {
         edge = x < left ? (left - x) / left : (x - right) / (w - right);
         var fan = Math.pow(edge, 0.78);
-        y = cy + fan * (spread + ripple * Math.sin(edge * 6 + phase + time * speed));
+        var direction = x > right ? -1 : 1;
+        y = cy + fan * (spread + ripple * Math.sin(edge * 6 + phase + direction * time * speed));
         y += Math.sin(phase + time * speed) * edge * 8;
       } else {
         var u = (x - left) / (right - left);
