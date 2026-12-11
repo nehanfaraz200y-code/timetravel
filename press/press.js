@@ -249,6 +249,7 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   $("seed-prev").addEventListener("click", function () { var n = parseInt(seed, 10); setSeed(isNaN(n) ? 1 : Math.max(1, n - 1)); });
   $("seed-next").addEventListener("click", function () { var n = parseInt(seed, 10); setSeed(isNaN(n) ? 1 : n + 1); });
   $("seed-rand").addEventListener("click", function () { setSeed(1 + Math.floor(Math.random() * 99999)); });
+  $("replay").addEventListener("click", function () { formationStart = performance.now(); draw(); });
   $("reset").addEventListener("click", function () { values = defaults(config); buildControls(); draw(); });
   $("dl-svg").addEventListener("click", downloadSVG);
   $("dl-png").addEventListener("click", downloadPNG);
