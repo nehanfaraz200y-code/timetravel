@@ -87,32 +87,50 @@ function revealFormation(svg, t, width, height) {
     });
   });
 }
-// A small animated texture sits behind the vector drawing.
+// Fine sky-blue currents move behind the vector drawing.
 var texture = document.createElement('canvas');
-texture.width = 150; texture.height = 212;
+texture.width = 960; texture.height = 1360;
 var textureContext = texture.getContext('2d');
-var texturePixels = textureContext.createImageData(texture.width, texture.height);
-function addAtmosphere(svg, time, width, height) {
-  var w = texture.width, h = texture.height, pixels = texturePixels.data;
-  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
-    var nx = x / w, ny = y / h;
-    var a = Math.sin(nx * 8 + Math.sin(ny * 5 - time * 0.13) * 1.8 + time * 0.1);
-    var b = Math.sin(ny * 9 + Math.cos(nx * 5 + time * 0.09) * 1.6 - time * 0.12);
-    var c = Math.sin((nx + ny) * 15 + Math.sin(nx * 6 - ny * 4 + time * 0.11));
-    var cloud = Math.max(0, Math.min(1, 0.5 + a * 0.18 + b * 0.18 + c * 0.07));
-    var pulse = 0.5 + 0.5 * Math.sin(time * 0.07 + nx * 2 - ny * 1.5);
-    var i = (y * w + x) * 4;
-    pixels[i] = 3 + cloud * 5 + pulse * 2;
-    pixels[i + 1] = 9 + cloud * 16 + pulse * 3;
-    pixels[i + 2] = 20 + cloud * 28 + pulse * 8;
-    pixels[i + 3] = 255;
+function paintCurrents(time) {
+  const w=240,h=340;
+  textureContext.setTransform(texture.width/w,0,0,texture.height/h,0,0);
+  textureContext.fillStyle='#071425';textureContext.fillRect(0,0,w,h);
+  // Interlaced, fine strands build up each downward-flowing energy current.
+  for(let group=0;group<28;group++){
+    let base=(group+.5)/28*w, phase=group*1.71;
+    for(let strand=0;strand<5;strand++){
+      let offset=(strand-2)*1.05, amplitude=3+(group%5)*1.25+strand*.35;
+      let frequency=5+(group%4)*1.1, drift=phase+strand*.17;
+      let brightness=.5+.5*Math.sin(time*.28+phase+strand*.8);
+      textureContext.strokeStyle='rgba('+(strand===2?'150,230,255':'48,178,248')+','+(.16+brightness*.25)+')';
+      textureContext.lineWidth=strand===2?.54:.22;
+      textureContext.beginPath();
+      for(let y=-4;y<=h+4;y+=1){
+        let x=base+offset+amplitude*Math.sin(y/h*frequency-time*.30+drift)+3*Math.sin(y/h*11-time*.16+phase*.4+strand*.09)+1.4*Math.sin(y/h*23-time*.22+strand);
+        if(y===-4)textureContext.moveTo(x,y);else textureContext.lineTo(x,y);
+      }
+      textureContext.stroke();
+      let cy=((time*(11+strand*.35)+group*37+strand*13)%(h+70))-35;
+      let glow=textureContext.createLinearGradient(0,cy-28,0,cy+28);
+      glow.addColorStop(0,'rgba(190,240,255,0)');glow.addColorStop(.5,'rgba(190,240,255,0.52)');glow.addColorStop(1,'rgba(190,240,255,0)');
+      textureContext.strokeStyle=glow;textureContext.lineWidth=.38;textureContext.beginPath();
+      for(let y=cy-28;y<=cy+28;y+=2){
+        let x=base+offset+amplitude*Math.sin(y/h*frequency-time*.30+drift)+3*Math.sin(y/h*11-time*.16+phase*.4+strand*.09)+1.4*Math.sin(y/h*23-time*.22+strand);
+        if(y===cy-28)textureContext.moveTo(x,y);else textureContext.lineTo(x,y);
+      }
+      textureContext.stroke();
+    }
   }
-  textureContext.putImageData(texturePixels, 0, 0);
+}
+
+function addAtmosphere(svg, time, width, height) {
+  paintCurrents(time);
   var ns = 'http://www.w3.org/2000/svg', image = document.createElementNS(ns, 'image');
   image.setAttribute('width', width); image.setAttribute('height', height);
   image.setAttribute('href', texture.toDataURL('image/png'));
   svg.insertBefore(image, svg.querySelector('g'));
 }
+
 function addWireHighlights(svg, time) {
   var ns = 'http://www.w3.org/2000/svg', defs = document.createElementNS(ns, 'defs');
   svg.insertBefore(defs, svg.firstChild);
@@ -131,9 +149,11 @@ function addWireHighlights(svg, time) {
   gradient('blue-metal', '#198be1', '#e5fbff');
   ['orange-lines', 'blue-lines'].forEach(function (layer, group) {
     svg.querySelectorAll('#' + layer + ' polyline').forEach(function (line, index) {
-      if (index % 3 !== 0) return;
-      line.setAttribute('stroke', group ? 'url(#blue-metal)' : 'url(#orange-metal)');
-      line.setAttribute('stroke-width', Math.max(0.28, Number(line.getAttribute('stroke-width'))));
+      if (index % 3 === 0) {
+        line.setAttribute('stroke', group ? 'url(#blue-metal)' : 'url(#orange-metal)');
+        line.setAttribute('stroke-width', Math.max(0.28, Number(line.getAttribute('stroke-width'))));
+      }
+      line.setAttribute('stroke-width', Number(line.getAttribute('stroke-width')) * 1.22);
     });
   });
 }
