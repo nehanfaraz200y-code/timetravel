@@ -9,5 +9,14 @@
   },
   "background": "#071425",
   "seed": 1,
-  "params": []
+  "params": [
+    {
+      "key": "palette",
+      "label": "Palette",
+      "type": "select",
+      "options": ["Colour", "Monochrome"],
+      "value": "Colour",
+      "reason": "Compare the same filament in colour and in white on black."
+    }
+  ]
 }

@@ -1,60 +1,109 @@
-// Fine strands gather into the loops of a filament, then flow apart again.
-// A seed chooses each strand's shape; time moves it without changing the seed.
+// All strands follow one winding rule. The seed sets the shape they share.
 export function draw(pen, p, chance, page) {
-  var w = page.width, h = page.height, cx = w / 2, cy = h / 2;
-  var time = p.time || 0, left = cx - w * 0.18, right = cx + w * 0.18;
-  var strands = 84, steps = 180;
+  const size = Math.min(page.width, page.height);
+  const centerX = page.width / 2;
+  const centerY = page.height / 2;
+  const span = size * chance.range(0.25, 0.64);
+  const radius = size * chance.range(0.045, 0.17);
+  const turns = chance.range(2.2, 9.5);
+  const tension = chance.range(0.65, 1.65);
+  const bend = size * chance.range(-0.15, 0.15);
+  const skew = chance.range(-0.65, 0.65);
+  const angle = chance.range(-0.87, 0.87);
+  const phase = chance.range(0, Math.PI * 2);
+  const tailLength = size * chance.range(0.105, 0.145);
+  const fan = size * chance.range(0.04, 0.24);
+  const strandCount = chance.int(34, 66);
+  const cosAngle = Math.cos(angle);
+  const sinAngle = Math.sin(angle);
+  const tailSteps = 24;
+  const strands = [];
+  const monochrome = p.palette === "Monochrome";
+  let furthestX = 0;
+  let furthestY = 0;
 
-  for (var i = 0; i < strands; i++) {
-    var blue = i % 3 === 0, points = [];
-    var spread = chance.range(-0.45, 0.45) * h;
-    var ripple = chance.range(8, 28), phase = chance.range(0, Math.PI * 2);
-    var coilOffset = chance.range(-1, 1), speed = chance.range(0.12, 0.26);
-    var colour = blue ? (i % 6 ? '#198be1' : '#43bcff') : (i % 5 ? '#ed681b' : '#ff9b32');
-    for (var j = 0; j <= steps; j++) {
-      var x = w * j / steps, y, edge, drawnX = x;
-      if (x < left || x > right) {
-        edge = x < left ? (left - x) / left : (x - right) / (w - right);
-        var fan = Math.pow(edge, 0.78);
-        y = cy + fan * (spread + ripple * Math.sin(edge * 6 + phase + time * speed));
-        y += Math.sin(phase + time * speed) * edge * 8;
-      } else {
-        var u = (x - left) / (right - left);
-        var taper = Math.pow(Math.sin(Math.PI * u), 0.4);
-        var bend = 5 * Math.sin(u * Math.PI * 2 - 0.6 + time * 0.08);
-        var swell = 1 + 0.18 * Math.sin(u * Math.PI * 3 + 0.5);
-        var turn = u * Math.PI * 22 + phase * 0.12 - time * 0.5;
-        drawnX += taper * 5 * Math.cos(turn);
-        y = cy + taper * (bend + (22 * swell + coilOffset * 5) * Math.sin(turn));
-      }
-      // The strands drift gently as the filament emerges.
-      var forming = 1 - (p.formation == null ? 1 : p.formation);
-      y += forming * 13 * Math.sin(Math.PI * x / w) * Math.sin(x / w * 5 - time * 0.4 + phase);
-      points.push([drawnX, y]);
-    }
-    pen.layer(blue ? 'blue-lines' : 'orange-lines').stroke(colour)
-      .weight(i % 11 === 0 ? 0.35 : 0.18).polyline(points);
-    // Reinforce the outer strands only, leaving the central filament untouched.
-    pen.weight(0.35).polyline(points.filter(function (point) { return point[0] < left; }));
-    pen.weight(0.35).polyline(points.filter(function (point) { return point[0] > right; }));
+  function rotate(x, y) {
+    const rotatedX = x * cosAngle - y * sinAngle;
+    const rotatedY = x * sinAngle + y * cosAngle;
+    furthestX = Math.max(furthestX, Math.abs(rotatedX));
+    furthestY = Math.max(furthestY, Math.abs(rotatedY));
+    return [rotatedX, rotatedY];
   }
 
-  // Extra fine threads weave through the middle without crowding the outer fan.
-  for (var k = 0; k < 70; k++) {
-    var centre = [], offset = chance.range(-7, 7), shift = chance.range(-0.32, 0.32);
-    var isBlue = k % 7 === 0;
-    for (var n = 0; n <= 180; n++) {
-      var u = n / 180, taper = Math.pow(Math.sin(Math.PI * u), 0.4);
-      var swell = 1 + 0.18 * Math.sin(u * Math.PI * 3 + 0.5);
-      var bend = 5 * Math.sin(u * Math.PI * 2 - 0.6 + time * 0.08);
-      var turn = u * Math.PI * 22 + shift - time * 0.5;
-      var x = left + u * (right - left) + taper * 5 * Math.cos(turn);
-      var y = cy + taper * (bend + (22 * swell + offset) * Math.sin(turn));
-      centre.push([x, y]);
+  for (let strand = 0; strand < strandCount; strand++) {
+    const points = [];
+    const thread = chance.range(-1, 1);
+    const spread = chance.range(-1, 1);
+    const rightSpread = spread * 0.65 + chance.range(-0.35, 0.35);
+    const ripple = size * chance.range(-0.018, 0.018);
+    const blue = strand % 5 === 0;
+
+    function tail(side, distance, opening) {
+      const x = side * (span / 2 + distance * tailLength);
+      const y = opening * fan * distance ** 1.3 +
+        ripple * Math.sin(distance * Math.PI) + thread * size * 0.005;
+      return rotate(x, y);
     }
-    pen.layer(isBlue ? 'blue-lines' : 'orange-lines')
-      .stroke(isBlue ? '#43bcff' : (k % 4 === 0 ? '#ffc068' : '#ff8b2c'))
-      .weight(k % 9 === 0 ? 0.3 : 0.15).polyline(centre);
+
+    for (let step = tailSteps; step > 0; step--) {
+      points.push(tail(-1, step / tailSteps, spread));
+    }
+
+    for (let step = 0; step <= 200; step++) {
+      const u = step / 200;
+      // Ease the winding in at both ends to join the two fans.
+      const taper = Math.sin(Math.PI * u);
+      const width = radius * taper ** 0.7 * (1 + skew * (2 * u - 1));
+      const turn = phase + Math.PI * 2 * turns * u ** tension + thread * 0.16;
+      const x = span * (u - 0.5) + width * 0.43 * Math.cos(turn);
+      const y = bend * taper + width * (1 + thread * 0.14) * Math.sin(turn) +
+        thread * size * (0.005 + 0.014 * taper);
+      points.push(rotate(x, y));
+    }
+
+    for (let step = 1; step <= tailSteps; step++) {
+      points.push(tail(1, step / tailSteps, rightSpread));
+    }
+
+    const colour = blue ? (strand % 10 === 0 ? '#43bcff' : '#198be1') :
+      (strand % 7 === 0 ? '#ffc068' : strand % 3 === 0 ? '#ed681b' : '#ff8b2c');
+    strands.push({ points, colour: monochrome ? '#d6d6d6' : colour,
+      layer: monochrome ? 'filament' : blue ? 'blue-lines' : 'orange-lines',
+      weight: strand % 8 === 0 ? 0.43 : 0.25 });
   }
 
+  // Keep the same fit so widening the fans does not move the coil.
+  const margin = Math.min(page.margin || 0, size * 0.45);
+  const scale = Math.min(1, (centerX - margin) / furthestX, (centerY - margin) / furthestY);
+
+  function edgeHeights(pointIndex) {
+    // Keep each side's strand order while spreading the tips down the edge.
+    const ordered = [...strands].sort((a, b) => a.points.at(pointIndex)[1] - b.points.at(pointIndex)[1]);
+    return new Map(ordered.map((strand, rank) => [
+      strand, margin + (page.height - 2 * margin) * rank / (strandCount - 1)
+    ]));
+  }
+
+  const leftHeights = edgeHeights(0);
+  const rightHeights = edgeHeights(-1);
+  for (const strand of strands) {
+    const { points, colour, layer, weight } = strand;
+    const onPaper = points.map(([x, y]) => [centerX + x * scale, centerY + y * scale]);
+    const last = onPaper.length - 1;
+    const leftJoin = onPaper[tailSteps][0];
+    const rightJoin = onPaper[last - tailSteps][0];
+    const leftShift = leftHeights.get(strand) - onPaper[0][1];
+    const rightShift = rightHeights.get(strand) - onPaper[last][1];
+    // Widen the fans gradually from the coil joins to their new edge positions.
+    for (let step = 0; step < tailSteps; step++) {
+      const inward = step / tailSteps;
+      const flare = (1 - inward) ** 1.3;
+      onPaper[step][0] = leftJoin * inward;
+      onPaper[last - step][0] = rightJoin * inward + page.width * (1 - inward);
+      onPaper[step][1] += leftShift * flare;
+      onPaper[last - step][1] += rightShift * flare;
+    }
+    pen.layer(layer).stroke(colour).weight(weight)
+      .polyline(onPaper, false, [tailSteps, last - tailSteps]);
+  }
 }

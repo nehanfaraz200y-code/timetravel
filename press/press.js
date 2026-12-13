@@ -1,10 +1,11 @@
 // The press: controls built from config/params.json, a live preview,
 // seeds, a contact sheet, and downloads. You shouldn't need to edit this
 // file; your rules live in src/system.js and your dials in config/params.json.
-import { render, defaults, fileName } from "./core.js";
+import { render, defaults, fileName, page } from "./core.js?v=monochrome1";
+import { createSketch } from "./sketch.js?v=monochrome2";
 
 var $ = function (id) { return document.getElementById(id); };
-var config, values, seed, sheetStart = 1, timer, formationStart;
+var config, values, seed, sheetStart = 1, timer, sketch, paper;
 
 function readHash() {
   var h = new URLSearchParams(location.hash.slice(1)), v = {};
@@ -61,40 +62,9 @@ function buildControls() {
 
 // ---------- render ----------
 function schedule() { clearTimeout(timer); timer = setTimeout(draw, 30); }
-function smooth(n) { n = Math.max(0, Math.min(1, n)); return n * n * (3 - 2 * n); }
-function revealFormation(svg, t, width, height) {
-  if (t >= 18) return;
-  var left = width * 0.32, right = width * 0.68;
-  var limit = t < 4 ? left * smooth(t / 4) :
-    t < 14 ? left + (right - left) * smooth((t - 4) / 10) :
-    right + (width - right) * smooth((t - 14) / 4);
-  var ns = 'http://www.w3.org/2000/svg', defs = document.createElementNS(ns, 'defs');
-  svg.insertBefore(defs, svg.firstChild);
-  ['orange-lines', 'blue-lines'].forEach(function (layer, group) {
-    svg.querySelectorAll('#' + layer + ' polyline').forEach(function (line, index) {
-      var phase = Math.max(0, Math.min(1, t / 18));
-      var rank = Math.floor(index / 3);
-      var lead = ((rank * 17 + group * 11) % 23 - 11) * 4;
-      var edge = Math.max(0, Math.min(width, limit + lead * Math.sin(Math.PI * phase)));
-      var clip = document.createElementNS(ns, 'clipPath');
-      var rect = document.createElementNS(ns, 'rect');
-      clip.id = 'flow-' + group + '-' + index;
-      rect.setAttribute('width', edge); rect.setAttribute('height', height);
-      clip.appendChild(rect); defs.appendChild(clip);
-      line.setAttribute('clip-path', 'url(#' + clip.id + ')');
-      var density = Math.max(0, Math.min(1, (t - 0.1) / 14));
-      if (((index * 37 + group * 13) % 101) / 100 > 0.15 + density * 0.85) line.style.display = 'none';
-    });
-  });
-}
 function draw() {
-  var t0 = performance.now(), r, elapsed = Math.max(0, (t0 - formationStart) / 1000 - 0.7);
-  try { r = render(config, Object.assign({}, values, { time: t0 / 1000, formation: smooth(elapsed / 18) }), seed); }
-  catch (e) { $("stage").innerHTML = '<p class="status">The system stopped with an error: ' + e.message + "</p>"; console.error(e); return; }
-  $("stage").innerHTML = r.svg;
-  revealFormation($('stage').querySelector('svg'), elapsed, r.page.width, r.page.height);
-  var ms = Math.round(performance.now() - t0);
-  $("status").textContent = "seed " + seed + " · " + r.count + " marks · " + r.page.width + " × " + r.page.height + " mm · " + ms + " ms";
+  var count = sketch.update(values, seed);
+  $("status").textContent = "seed " + seed + " · " + count + " strands · " + paper.width + " × " + paper.height + " mm";
   $("seed").value = seed;
   writeHash();
 }
@@ -109,19 +79,56 @@ function downloadSVG() {
   var r = render(config, values, seed);
   save(new Blob([r.plotSVG], { type: "image/svg+xml" }), fileName(config, values, seed, 1) + ".svg");
 }
-function downloadPNG() {
-  var r = render(config, values, seed), ppi = +$("ppi").value;
-  var w = Math.round(r.page.width / 25.4 * ppi), h = Math.round(r.page.height / 25.4 * ppi);
+
+// Record the print resolution in the PNG as well as setting its pixel size.
+async function setPngResolution(blob, ppi) {
+  const data = new DataView(await blob.arrayBuffer());
+  const resolution = new DataView(new ArrayBuffer(21));
+  const pixelsPerMeter = Math.round(ppi / 0.0254);
+  resolution.setUint32(0, 9);
+  resolution.setUint32(4, 0x70485973); // pHYs
+  resolution.setUint32(8, pixelsPerMeter);
+  resolution.setUint32(12, pixelsPerMeter);
+  resolution.setUint8(16, 1); // metres
+  let crc = 0xffffffff;
+  for (let i = 4; i < 17; i++) {
+    crc ^= resolution.getUint8(i);
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+  }
+  resolution.setUint32(17, crc ^ 0xffffffff);
+
+  // Replace the browser's density if present, or add it before the image data.
+  for (let offset = 8; offset + 12 <= data.byteLength;) {
+    const next = offset + 12 + data.getUint32(offset);
+    const type = data.getUint32(offset + 4);
+    if (type === 0x70485973 || type === 0x49444154) {
+      return new Blob([blob.slice(0, offset), resolution.buffer,
+        blob.slice(type === 0x70485973 ? next : offset)], { type: "image/png" });
+    }
+    offset = next;
+  }
+  throw new Error("PNG is missing image data");
+}
+
+async function downloadPNG() {
+  var ppi = +$("ppi").value;
+  var w = Math.round(paper.width / 25.4 * ppi), h = Math.round(paper.height / 25.4 * ppi);
   if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
-  var btn = $("dl-png"), old = btn.textContent; btn.textContent = "Rendering…";
-  var img = new Image(), url = URL.createObjectURL(new Blob([r.svg], { type: "image/svg+xml" }));
-  img.onload = function () {
-    var c = document.createElement("canvas"); c.width = w; c.height = h;
-    var cx = c.getContext("2d"); cx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
-    c.toBlob(function (b) { btn.textContent = old; if (b) save(b, fileName(config, values, seed, 1) + "_" + ppi + "ppi.png"); else alert("This browser couldn't make an image that large. Try a lower resolution."); }, "image/png");
-  };
-  img.onerror = function () { btn.textContent = old; alert("Couldn't render the PNG."); };
-  img.src = url;
+  var btn = $("dl-png"), old = btn.textContent;
+  var name = fileName(config, values, seed, 1) + "_" + ppi + "ppi.png";
+  btn.textContent = "Rendering…";
+  btn.disabled = true;
+  try {
+    var blob = await sketch.png(w, h, values, seed);
+    if (!blob) throw new Error("Image encoding failed");
+    save(await setPngResolution(blob, ppi), name);
+  } catch (error) {
+    console.error(error);
+    alert("Couldn't render the PNG. Try a lower resolution.");
+  } finally {
+    btn.textContent = old;
+    btn.disabled = false;
+  }
 }
 
 // ---------- sheet ----------
@@ -176,7 +183,7 @@ function tab(name) {
 }
 
 // ---------- start ----------
-fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (c) {
+fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(async function (c) {
   config = c; config.params = config.params || [];
   values = defaults(config);
   var h = readHash();
@@ -186,15 +193,17 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   $("title").textContent = (config.title || "") + (config.paper && config.paper.name ? " · " + config.paper.name : "");
   document.title = (config.identity || "Press") + " · " + (config.title || "Computationally Yours");
   var repo = repoURL(); if (repo) $("repo-link").href = repo; else $("repo-link").remove();
-  formationStart = performance.now();
-  buildControls(); draw();
-  // Redraw the same seeded strands over time while the press is visible.
-  setInterval(function () { if (!$('tab-press').hidden && !document.hidden) draw(); }, 120);
+  paper = page(config);
+  $("stage").style.setProperty("--paper-ratio", paper.width / paper.height);
+  sketch = await createSketch($("stage"), paper, config.background || "#071425");
+  buildControls();
+  draw();
 
   $("seed").addEventListener("change", function () { setSeed($("seed").value.trim() || "1"); });
   $("seed-prev").addEventListener("click", function () { var n = parseInt(seed, 10); setSeed(isNaN(n) ? 1 : Math.max(1, n - 1)); });
   $("seed-next").addEventListener("click", function () { var n = parseInt(seed, 10); setSeed(isNaN(n) ? 1 : n + 1); });
   $("seed-rand").addEventListener("click", function () { setSeed(1 + Math.floor(Math.random() * 99999)); });
+  $("replay").addEventListener("click", function () { sketch.replay(); });
   $("reset").addEventListener("click", function () { values = defaults(config); buildControls(); draw(); });
   $("dl-svg").addEventListener("click", downloadSVG);
   $("dl-png").addEventListener("click", downloadPNG);
@@ -209,6 +218,10 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
     if (e.key === "ArrowRight") $("seed-next").click();
     if (e.key === "ArrowLeft") $("seed-prev").click();
   });
-}).catch(function (e) {
-  $("stage").innerHTML = '<p class="status">Couldn\'t load config/params.json: ' + e.message + ". If you opened index.html as a file, ask Codex to \"preview the press\" instead.</p>";
+}).catch(function (error) {
+  console.error(error);
+  var status = document.createElement("p");
+  status.className = "status";
+  status.textContent = "Couldn't start the press. Open it through the local preview server or the published site.";
+  $("stage").replaceChildren(status);
 });
