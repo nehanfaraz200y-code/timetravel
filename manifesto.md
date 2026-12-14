@@ -21,3 +21,5 @@ I have come back to see what became of the filament I once worked on. I remember
 That ordinary gesture is what I travelled here to see. In my time, the glow of a filament was something we gathered around to watch. Today, light is there when you read after dark, find your way home, or leave a lamp on for someone who hasn’t returned yet.
 
 I want you to look at the light you live with and notice its past. Picture that small coil, and then think of all the people who carried its possibilities forward. I came back to visit an invention. I found it woven into the way you live.
+
+computationally yours, nehan faraz
