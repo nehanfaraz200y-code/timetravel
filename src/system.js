@@ -81,6 +81,70 @@ export function draw(pen, p, chance, page) {
   const margin = Math.min(page.margin || 0, size * 0.45);
   const scale = Math.min(1, (centerX - margin) / furthestX, (centerY - margin) / furthestY);
 
+  if (p.composition === "Mirror Echoes") {
+    drawMirroredCoil();
+    return;
+  }
+
+  function drawMirroredCoil() {
+    const wire = strands[0].points.slice(tailSteps, -tailSteps);
+    const largestX = Math.max(...wire.map(([x]) => Math.abs(x)));
+    const largestY = Math.max(...wire.map(([, y]) => Math.abs(y)));
+    const zoomX = Math.min(scale * 1.59, page.width * 0.43 / largestX);
+    const zoomY = Math.min(scale * 1.98, page.height * 0.32 / largestY);
+    const driftX = page.width * 32 / 594;
+    const driftY = page.height * 49 / 420;
+    const center = centerX + page.width * 3 / 594;
+    const separation = page.height * 22 / 420;
+    const warm = p.palette === "Colour";
+    const lightPaper = p.palette === "Black on White";
+    const filament = lightPaper ? "#181512" : warm ? "#fff3df" : "#f3f3f3";
+    const fanInk = lightPaper ? "#c4b7a8" : warm ? "#9b6a39" : "#727272";
+    const echoInk = lightPaper ? "#6c6259" : warm ? "#d69658" : "#a2a2a2";
+
+    // Each copy moves farther out and shrinks as it recedes.
+    function echoForm(raw, side, depth) {
+      const xScale = zoomX * (1 - 0.145 * depth);
+      const yScale = zoomY * (1 - 0.212 * depth);
+      const xCenter = center + driftX * depth;
+      const yCenter = centerY + side * (separation + driftY * depth);
+      return raw.map(([x, y]) => [xCenter + x * xScale, yCenter - side * y * yScale]);
+    }
+
+    const cores = [-1, 1].map(side => echoForm(wire, side, 0));
+    pen.layer("side-fans").stroke(fanInk);
+    for (const [edge, tip] of [[0, 0], [page.width, -1]]) {
+      const joins = cores.map(points => points.at(tip)).sort((a, b) => a[1] - b[1]);
+      for (let i = 0; i < 34; i++) {
+        const [x, y] = joins[i < 17 ? 0 : 1];
+        const edgeY = page.height * (0.062 + 0.876 * i / 33);
+        const ripple = size * 0.009 * Math.sin(i * 2.399);
+        const fan = [];
+        for (let step = 0; step <= 32; step++) {
+          const t = step / 32;
+          const flare = t * (0.4 + 0.6 * t);
+          fan.push([x + (edge - x) * t,
+            y + (edgeY - y) * flare + ripple * Math.sin(Math.PI * t)]);
+        }
+        pen.weight((i % 7 === 0 ? 0.70 : 0.33) * thickness / 1.35).polyline(fan);
+      }
+    }
+
+    pen.layer("ghost-echoes").stroke(echoInk);
+    for (let copy = 17; copy > 0; copy--) {
+      const depth = copy / 17;
+      for (const side of [-1, 1]) {
+        // Reflect around the two centres used by the bright coils.
+        const atDepth = t => echoForm(wire, side, t);
+        pen.weight(0.64 * thickness / 1.35)
+          .polyline(atDepth(depth), false, { depth, atDepth });
+      }
+    }
+
+    pen.layer("mirrored-coils").stroke(filament).weight(2.2 * thickness / 1.35);
+    for (const core of cores) pen.polyline(core);
+  }
+
   function edgeHeights(pointIndex) {
     // Keep each side's strand order while spreading the tips down the edge.
     const ordered = [...strands].sort((a, b) => a.points.at(pointIndex)[1] - b.points.at(pointIndex)[1]);

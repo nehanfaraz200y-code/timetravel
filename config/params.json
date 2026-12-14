@@ -12,6 +12,14 @@
   "seed": 1,
   "params": [
     {
+      "key": "composition",
+      "label": "Composition",
+      "type": "select",
+      "options": ["Original", "Mirror Echoes"],
+      "value": "Mirror Echoes",
+      "reason": "Show the original or watch the mirrored coil leave fading traces."
+    },
+    {
       "key": "format",
       "label": "Paper format",
       "type": "select",
@@ -24,7 +32,7 @@
       "label": "Palette",
       "type": "select",
       "options": ["Colour", "Monochrome", "Black on White"],
-      "value": "Monochrome",
+      "value": "Colour",
       "reason": "Compare the same filament in colour, white on black, and black on white."
     },
     {
@@ -54,7 +62,7 @@
       "min": 1,
       "max": 8,
       "step": 1,
-      "value": 4,
+      "value": 8,
       "palettes": ["Monochrome", "Black on White"],
       "reason": "From no halo to a brighter, broader halo."
     }

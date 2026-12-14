@@ -1,20 +1,22 @@
-import { drawPage } from "./core.js?v=landscape1";
+import { drawPage } from "./core.js?v=echo-motion1";
+import { lensGlare } from "./lens.js";
 
 const REVEAL_SECONDS = 4.5;
 
 // Store each strand with its pen settings so p5 can draw it again during replay.
 function strandsFor(values, seed, page) {
   const layers = new Map();
-  let layer, colour, weight;
+  let layer, name, colour, weight;
   const pen = {
-    layer(name) {
+    layer(nextLayer) {
+      name = nextLayer;
       if (!layers.has(name)) layers.set(name, []);
       layer = layers.get(name);
       return pen;
     },
     stroke(value) { colour = value; return pen; },
     weight(value) { weight = value; return pen; },
-    polyline(points, closed, coil) { layer.push({ points, colour, weight, coil }); }
+    polyline(points, closed, coil) { layer.push({ points, colour, weight, coil, name }); }
   };
   drawPage(pen, values, seed, page);
   return Array.from(layers.values()).flat();
@@ -102,7 +104,97 @@ function paintHalo(context, strand, progress, pixelsPerMm, whitePaper, strength)
   context.restore();
 }
 
+function paintEchoes(surface, page, strands, values, time) {
+  const context = surface.drawingContext;
+  const scale = surface.width / page.width;
+  const warm = values.palette === "Colour";
+  const lightPaper = values.palette === "Black on White";
+  const tint = lightPaper ? "52,38,29" : warm ? "255,140,55" : "237,237,237";
+  const strength = [0, 0.25, 0.44, 0.69, 0.85, 1, 1.16, 1.35][values.glow - 1] ?? 0.69;
+  const exposure = lightPaper ? 0 : (Math.max(0, values.glow - 4) / 4) ** 1.6;
+  context.save();
+  context.scale(scale, surface.height / page.height);
+  context.fillStyle = lightPaper ? "#ffffff" : "#000000";
+  context.fillRect(0, 0, page.width, page.height);
+  context.lineCap = "round";
+  context.lineJoin = "round";
+
+  function trace(points, ink, weight, opacity) {
+    context.beginPath();
+    context.moveTo(...points[0]);
+    for (let i = 1; i < points.length; i++) context.lineTo(...points[i]);
+    context.strokeStyle = ink;
+    context.lineWidth = weight;
+    context.globalAlpha = opacity;
+    context.stroke();
+  }
+
+  const cores = strands.filter(strand => strand.name === "mirrored-coils");
+  const fans = strands.filter(strand => strand.name === "side-fans");
+  const echoes = strands.filter(strand => strand.name === "ghost-echoes");
+  for (const { points, colour, weight } of fans) trace(points, colour, weight, 0.7);
+
+  if (strength > 0) {
+    context.save();
+    context.globalAlpha = 1;
+    for (const { points } of cores) {
+      for (const [index, offset, power] of [[47, -0.05, 0.17], [91, 0.035, 0.23], [151, 0.06, 0.13]]) {
+        const [x, y] = points[index];
+        const cy = y + page.height * offset;
+        const radius = Math.min(page.width, page.height) * 0.11;
+        const bloom = context.createRadialGradient(x, cy, 0, x, cy, radius);
+        bloom.addColorStop(0, "rgba(" + tint + "," + power * strength + ")");
+        bloom.addColorStop(0.42, "rgba(" + tint + "," + 0.32 * power * strength + ")");
+        bloom.addColorStop(1, "rgba(" + tint + ",0)");
+        context.fillStyle = bloom;
+        context.fillRect(x - radius, cy - radius, radius * 2, radius * 2);
+      }
+    }
+    context.shadowColor = "rgba(" + tint + ",0.82)";
+    for (const { points, weight } of cores) {
+      context.shadowBlur = scale * 20 * strength;
+      trace(points, "rgb(" + tint + ")", weight * 3.4, 0.28 * strength);
+      context.shadowBlur = scale * 7 * strength;
+      trace(points, "rgb(" + tint + ")", weight * 1.65, 0.48 * strength);
+    }
+    context.restore();
+  }
+
+  if (exposure > 0) {
+    context.save();
+    context.globalCompositeOperation = "lighter";
+    context.globalAlpha = 1;
+    const glare = lensGlare(cores, page, exposure, warm);
+    if (glare) context.drawImage(glare, 0, 0, page.width, page.height);
+
+    // White spill hugs the filament inside the wider amber glare.
+    context.shadowColor = warm ? "#ffc285" : "#ffffff";
+    context.shadowBlur = scale * (12 + 14 * exposure);
+    for (const { points, weight } of cores) {
+      trace(points, warm ? "#ffbd76" : "#eeeeee", weight * (1 + 3 * exposure), 0.52 * exposure);
+    }
+    context.restore();
+  }
+
+  const phase = time / 5.6 % 1;
+  const drifting = echoes.map(strand => ({ ...strand, depth: (strand.coil.depth + phase) % 1 }))
+    .sort((a, b) => b.depth - a.depth);
+  for (const { coil, depth, colour, weight } of drifting) {
+    const birth = Math.min(1, depth / 0.12);
+    const opacity = 0.86 * (1 - depth) ** 2.3 * birth * birth * (3 - 2 * birth);
+    trace(coil.atDepth(depth), colour, weight * (1 + (1 - depth) * 1.1), opacity);
+  }
+  for (const { points, colour, weight } of cores) {
+    trace(points, exposure >= 0.75 ? "#ffffff" : colour, weight, 0.98);
+  }
+  context.restore();
+}
+
 function paint(surface, page, background, strands, seconds, values) {
+  if (values.composition === "Mirror Echoes") {
+    paintEchoes(surface, page, strands, values, seconds);
+    return;
+  }
   const { palette, glow } = values;
   const whitePaper = palette === "Black on White";
   const monochrome = whitePaper || palette === "Monochrome";
@@ -164,14 +256,20 @@ export function createSketch(mount, page, background) {
                 p.resizeCanvas(previewWidth, Math.round(previewWidth * nextPage.height / nextPage.width), true);
               }
               page = nextPage;
+              const wasMirrored = settings?.composition === "Mirror Echoes";
               strands = strandsFor(values, seed, page);
               settings = { ...values };
               const palette = settings.palette;
-              canvas.elt.setAttribute("aria-label", palette === "Black on White" ?
+              const mirrored = settings.composition === "Mirror Echoes";
+              canvas.elt.setAttribute("aria-label", mirrored ? "Mirrored filament with receding echoes" :
+                palette === "Black on White" ?
                 "Black filament with a soft gray halo on white" : palette === "Monochrome" ?
                   "White filament on black" :
                   "Seeded orange and blue filament");
-              if (!animate || reducedMotion.matches) {
+              if (mirrored && !reducedMotion.matches) {
+                if (animate || !wasMirrored) replay();
+                else p.loop();
+              } else if (!animate || reducedMotion.matches) {
                 start = performance.now() - REVEAL_SECONDS * 1000;
                 p.noLoop();
                 p.redraw();
@@ -185,7 +283,8 @@ export function createSketch(mount, page, background) {
               const print = p.createGraphics(width, height);
               try {
                 print.pixelDensity(1);
-                paint(print, printPage, background, strandsFor(values, seed, printPage), REVEAL_SECONDS, values);
+                const stillTime = values.composition === "Mirror Echoes" ? 0 : REVEAL_SECONDS;
+                paint(print, printPage, background, strandsFor(values, seed, printPage), stillTime, values);
                 return await new Promise(function (done) { print.canvas.toBlob(done, "image/png"); });
               } finally {
                 print.remove();
@@ -198,10 +297,12 @@ export function createSketch(mount, page, background) {
       };
 
       p.draw = function () {
-        if (!strands.length || document.hidden) return;
-        const elapsed = Math.min(REVEAL_SECONDS, (performance.now() - start) / 1000);
+        if (!strands.length || document.hidden || mount.closest("[hidden]")) return;
+        const time = (performance.now() - start) / 1000;
+        const mirrored = settings.composition === "Mirror Echoes";
+        const elapsed = mirrored ? (reducedMotion.matches ? 0 : time) : Math.min(REVEAL_SECONDS, time);
         paint(p, page, background, strands, elapsed, settings);
-        if (elapsed >= REVEAL_SECONDS) p.noLoop();
+        if ((!mirrored && elapsed >= REVEAL_SECONDS) || (mirrored && reducedMotion.matches)) p.noLoop();
       };
     }, mount);
   });

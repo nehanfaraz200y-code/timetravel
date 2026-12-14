@@ -1,7 +1,7 @@
 // The press's engine: turns config + parameter values + a seed into SVG.
 // Shared by the web press (press.js) and the batch renderer (render.mjs).
 import { createPen, rng, noise2D } from "./pen.js";
-import { draw } from "../src/system.js?v=landscape1";
+import { draw } from "../src/system.js?v=echo-motion1";
 
 export function defaults(config) {
   var v = {};
@@ -30,7 +30,7 @@ export function render(config, values, seed) {
   drawPage(pen, values, seed, pg);
   var title = (config.identity ? config.identity + " · " : "") + (config.title || "") + " · seed " + seed;
   var background = values.palette === "Black on White" ? "#ffffff" :
-    values.palette === "Monochrome" ? "#000000" : config.background;
+    values.palette === "Monochrome" || values.composition === "Mirror Echoes" ? "#000000" : config.background;
   return {
     svg: pen.toSVG({ background: background, title: title }),
     plotSVG: pen.toSVG({ title: title }), // no background: what the plotter draws
@@ -43,6 +43,7 @@ export function render(config, values, seed) {
 export function fileName(config, values, seed, index) {
   var keys = (config.params || []).filter(function (p) { return p.type === "range" || p.type === "number"; }).slice(0, 2);
   var parts = [String(index == null ? 1 : index).padStart(3, "0"), "seed-" + seed];
+  if (values.composition === "Mirror Echoes") parts.push("mirror-echoes");
   if (values.format === "Landscape") parts.push("landscape");
   if (values.palette === "Monochrome") parts.push("monochrome");
   if (values.palette === "Black on White") parts.push("black-on-white");

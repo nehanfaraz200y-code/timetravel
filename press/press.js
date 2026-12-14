@@ -1,8 +1,8 @@
 // The press: controls built from config/params.json, a live preview,
 // seeds, a contact sheet, and downloads. You shouldn't need to edit this
 // file; your rules live in src/system.js and your dials in config/params.json.
-import { render, defaults, fileName, page } from "./core.js?v=landscape1";
-import { createSketch } from "./sketch.js?v=landscape1";
+import { render, defaults, fileName, page } from "./core.js?v=echo-motion1";
+import { createSketch } from "./sketch.js?v=echo-bloom1";
 
 var $ = function (id) { return document.getElementById(id); };
 var config, values, seed, sheetStart = 1, timer, sketch;
@@ -77,7 +77,9 @@ function schedule() {
 }
 function draw(animate = true) {
   config.params.forEach(function (p) {
-    if (p.palettes) $("p-" + p.key).closest(".param").hidden = !p.palettes.includes(values.palette);
+    if (!p.palettes) return;
+    var mirrorGlow = p.key === "glow" && values.composition === "Mirror Echoes";
+    $("p-" + p.key).closest(".param").hidden = !mirrorGlow && !p.palettes.includes(values.palette);
   });
   var paper = page(config, values);
   $("stage").style.setProperty("--paper-ratio", paper.width / paper.height);
@@ -137,7 +139,7 @@ async function downloadPNG() {
   var w = Math.round(paper.width / 25.4 * ppi), h = Math.round(paper.height / 25.4 * ppi);
   if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
   var btn = $("dl-png"), old = btn.textContent;
-  var glow = values.palette === "Colour" ? "" : "_glow-" + values.glow;
+  var glow = values.palette === "Colour" && values.composition !== "Mirror Echoes" ? "" : "_glow-" + values.glow;
   var name = fileName(config, values, seed, 1) + glow + "_" + ppi + "ppi.png";
   btn.textContent = "Rendering…";
   btn.disabled = true;
