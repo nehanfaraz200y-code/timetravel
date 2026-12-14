@@ -20,6 +20,14 @@
       "reason": "Show the original or watch the mirrored coil leave fading traces."
     },
     {
+      "key": "fanTreatment",
+      "label": "Fanning lines",
+      "type": "select",
+      "options": ["Standard", "Ghost Fans"],
+      "value": "Ghost Fans",
+      "reason": "Let faint copies drift away from the threads that hold the coil."
+    },
+    {
       "key": "format",
       "label": "Paper format",
       "type": "select",

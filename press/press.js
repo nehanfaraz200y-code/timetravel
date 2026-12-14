@@ -1,8 +1,8 @@
 // The press: controls built from config/params.json, a live preview,
 // seeds, a contact sheet, and downloads. You shouldn't need to edit this
 // file; your rules live in src/system.js and your dials in config/params.json.
-import { render, defaults, fileName, page } from "./core.js?v=echo-motion1";
-import { createSketch } from "./sketch.js?v=echo-bloom1";
+import { render, defaults, fileName, page } from "./core.js?v=fan-studies1";
+import { createSketch } from "./sketch.js?v=ghost-fans1";
 
 var $ = function (id) { return document.getElementById(id); };
 var config, values, seed, sheetStart = 1, timer, sketch;
@@ -76,9 +76,11 @@ function schedule() {
   timer = setTimeout(function () { draw(false); }, 30);
 }
 function draw(animate = true) {
+  var mirrored = values.composition === "Mirror Echoes";
+  $("p-fanTreatment").closest(".param").hidden = !mirrored;
   config.params.forEach(function (p) {
     if (!p.palettes) return;
-    var mirrorGlow = p.key === "glow" && values.composition === "Mirror Echoes";
+    var mirrorGlow = p.key === "glow" && mirrored;
     $("p-" + p.key).closest(".param").hidden = !mirrorGlow && !p.palettes.includes(values.palette);
   });
   var paper = page(config, values);

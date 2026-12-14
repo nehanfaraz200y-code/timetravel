@@ -117,14 +117,27 @@ export function draw(pen, p, chance, page) {
       const joins = cores.map(points => points.at(tip)).sort((a, b) => a[1] - b[1]);
       for (let i = 0; i < 34; i++) {
         const [x, y] = joins[i < 17 ? 0 : 1];
-        const edgeY = page.height * (0.062 + 0.876 * i / 33);
+        const position = i / 33;
+        let edgePosition = 0.062 + 0.876 * position;
+        let sweep = 0;
+        if (p.fanTreatment === "ribbon") {
+          const bandPosition = position * 3.999;
+          const band = Math.floor(bandPosition);
+          const withinBand = bandPosition - band;
+          edgePosition = 0.13 + 0.247 * band + 0.065 * (withinBand - 0.5);
+          sweep = (band - 1.5) * 0.045;
+        } else if (p.fanTreatment === "split") {
+          edgePosition = (edge === 0 ? 0.045 : 0.48) + 0.475 * position;
+          sweep = edge === 0 ? -0.17 : 0.17;
+        }
+        const edgeY = page.height * edgePosition;
         const ripple = size * 0.009 * Math.sin(i * 2.399);
         const fan = [];
         for (let step = 0; step <= 32; step++) {
           const t = step / 32;
           const flare = t * (0.4 + 0.6 * t);
           fan.push([x + (edge - x) * t,
-            y + (edgeY - y) * flare + ripple * Math.sin(Math.PI * t)]);
+            y + (edgeY - y) * flare + (ripple + page.height * sweep) * Math.sin(Math.PI * t)]);
         }
         pen.weight((i % 7 === 0 ? 0.70 : 0.33) * thickness / 1.35).polyline(fan);
       }

@@ -1,5 +1,5 @@
-import { drawPage } from "./core.js?v=echo-motion1";
-import { lensGlare } from "./lens.js";
+import { drawPage } from "./core.js?v=fan-studies1";
+import { lensGlare } from "./lens.js?v=fan-studies1";
 
 const REVEAL_SECONDS = 4.5;
 
@@ -132,7 +132,29 @@ function paintEchoes(surface, page, strands, values, time) {
   const cores = strands.filter(strand => strand.name === "mirrored-coils");
   const fans = strands.filter(strand => strand.name === "side-fans");
   const echoes = strands.filter(strand => strand.name === "ghost-echoes");
-  for (const { points, colour, weight } of fans) trace(points, colour, weight, 0.7);
+  const phase = time / 5.6 % 1;
+  for (const [index, { points, colour, weight }] of fans.entries()) {
+    if (values.fanTreatment === "fade") {
+      const fade = context.createLinearGradient(points[0][0], 0, points.at(-1)[0], 0);
+      fade.addColorStop(0, colour);
+      fade.addColorStop(0.35, colour + "bd");
+      fade.addColorStop(0.75, colour + "22");
+      fade.addColorStop(1, colour + "05");
+      trace(points, fade, weight * 1.2, 0.8);
+    } else if (values.fanTreatment === "Ghost Fans") {
+      trace(points, colour, weight, 0.57);
+      for (const offset of [0, 0.5]) {
+        const depth = (phase + offset + index * 0.008) % 1;
+        const drift = page.height * 0.19 * depth * (index % 34 < 17 ? -1 : 1);
+        const copy = points.map(([x, y], i) => [
+          x, y + drift * Math.sin(Math.PI * i / (points.length - 1))
+        ]);
+        trace(copy, warm ? "#da985e" : colour, weight * 1.15, 0.75 * Math.sin(Math.PI * depth) ** 2);
+      }
+    } else {
+      trace(points, colour, weight, 0.7);
+    }
+  }
 
   if (strength > 0) {
     context.save();
@@ -176,7 +198,6 @@ function paintEchoes(surface, page, strands, values, time) {
     context.restore();
   }
 
-  const phase = time / 5.6 % 1;
   const drifting = echoes.map(strand => ({ ...strand, depth: (strand.coil.depth + phase) % 1 }))
     .sort((a, b) => b.depth - a.depth);
   for (const { coil, depth, colour, weight } of drifting) {
@@ -229,8 +250,7 @@ function paint(surface, page, background, strands, seconds, values) {
   surface.pop();
 }
 
-export function createSketch(mount, page, background) {
-  const previewWidth = 960;
+export function createSketch(mount, page, background, previewWidth = 960) {
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   return new Promise(function (resolve, reject) {
     new window.p5(function (p) {
@@ -261,7 +281,8 @@ export function createSketch(mount, page, background) {
               settings = { ...values };
               const palette = settings.palette;
               const mirrored = settings.composition === "Mirror Echoes";
-              canvas.elt.setAttribute("aria-label", mirrored ? "Mirrored filament with receding echoes" :
+              canvas.elt.setAttribute("aria-label", mirrored ? (settings.fanTreatment === "Ghost Fans" ?
+                "Mirrored filament with receding echoes and moving ghost fans" : "Mirrored filament with receding echoes") :
                 palette === "Black on White" ?
                 "Black filament with a soft gray halo on white" : palette === "Monochrome" ?
                   "White filament on black" :

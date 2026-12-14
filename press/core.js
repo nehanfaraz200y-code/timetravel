@@ -1,7 +1,7 @@
 // The press's engine: turns config + parameter values + a seed into SVG.
 // Shared by the web press (press.js) and the batch renderer (render.mjs).
 import { createPen, rng, noise2D } from "./pen.js";
-import { draw } from "../src/system.js?v=echo-motion1";
+import { draw } from "../src/system.js?v=fan-studies1";
 
 export function defaults(config) {
   var v = {};

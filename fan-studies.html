@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fanning Line Studies · The First Light</title>
+<style>
+  :root { color-scheme: dark; background: #121110; color: #f2e9db; }
+  body { font: 15px/1.5 system-ui, sans-serif; margin: 0; }
+  main { width: min(1180px, calc(100% - 40px)); margin: 28px auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font: 400 clamp(28px, 4vw, 44px)/1.1 Georgia, serif; margin: 0; }
+  h2 { font: 400 22px/1.2 Georgia, serif; margin: 0 0 7px; }
+  p { margin: 7px 0 0; color: #c5b9a9; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin: 18px 0; }
+  figure { margin: 0; min-width: 0; }
+  .image { aspect-ratio: 594 / 420; background: #000; border: 1px solid #37312a; }
+  canvas { display: block; width: 100% !important; height: auto !important; }
+  a { color: #f2d49d; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+<main>
+  <header>
+    <h1>Fanning Line Studies</h1>
+    <p>Seed 15 · Glow 8</p>
+  </header>
+  <div class="grid">
+    <figure>
+      <h2>A · Ribbon fans</h2>
+      <div class="image" id="ribbon"></div>
+      <p>Four curved bands on each side, with dark gaps between them.</p>
+    </figure>
+    <figure>
+      <h2>B · Split symmetry</h2>
+      <div class="image" id="split"></div>
+      <p>The left fan sweeps up while the right fan sweeps down.</p>
+    </figure>
+    <figure>
+      <h2>C · Ghost fans</h2>
+      <div class="image" id="ghost"></div>
+      <p>Faint copies drift away from the anchored threads and fade.</p>
+    </figure>
+    <figure>
+      <h2>D · Edge fade</h2>
+      <div class="image" id="fade"></div>
+      <p>The threads spread to the edges and fade as they approach them.</p>
+    </figure>
+  </div>
+  <a href="./#seed=15&amp;fanTreatment=Standard">View the standard fan</a>
+  <p id="error" role="alert" hidden>The previews could not load.</p>
+</main>
+<script src="press/vendor/p5-1.11.11.min.js"></script>
+<script type="module">
+  import { defaults, page } from "./press/core.js?v=fan-studies1";
+  import { createSketch } from "./press/sketch.js?v=ghost-fans1";
+
+  try {
+    const response = await fetch("./config/params.json");
+    if (!response.ok) throw new Error("Artwork settings could not load.");
+    const config = await response.json();
+    const values = { ...defaults(config), composition: "Mirror Echoes", format: "Landscape", palette: "Colour", glow: 8 };
+    const paper = page(config, values);
+    const treatments = [["ribbon", "ribbon"], ["split", "split"], ["ghost", "Ghost Fans"], ["fade", "fade"]];
+    const previews = await Promise.all(treatments.map(([id]) =>
+      createSketch(document.getElementById(id), paper, config.background, 600)));
+    previews.forEach((preview, index) =>
+      preview.update({ ...values, fanTreatment: treatments[index][1] }, "15", true));
+  } catch (error) {
+    document.getElementById("error").hidden = false;
+    console.error(error);
+  }
+</script>
+</html>

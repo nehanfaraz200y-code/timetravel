@@ -90,15 +90,20 @@ function makeLens() {
 }
 
 let lens;
-let lastCores;
+const cachedGlare = new WeakMap();
 
 export function lensGlare(cores, page, exposure, warm) {
   if (lens === undefined) lens = makeLens();
   if (!lens) return null;
   // The coil holds still while the echoes move, so reuse its light between frames.
-  if (lastCores !== cores[0]) {
+  let glare = cachedGlare.get(cores[0]);
+  if (!glare) {
     lens.paint(cores, page, exposure, warm);
-    lastCores = cores[0];
+    glare = document.createElement("canvas");
+    glare.width = lens.canvas.width;
+    glare.height = lens.canvas.height;
+    glare.getContext("2d").drawImage(lens.canvas, 0, 0);
+    cachedGlare.set(cores[0], glare);
   }
-  return lens.canvas;
+  return glare;
 }
