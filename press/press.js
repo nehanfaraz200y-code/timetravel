@@ -155,7 +155,7 @@ function sheet() {
     (function (s) {
       var b = document.createElement("button"); b.type = "button";
       try { b.innerHTML = render(config, values, s).svg + "<small>seed " + s + "</small>"; } catch (e) { b.textContent = "seed " + s + ": error"; }
-      b.addEventListener("click", function () { tab("press"); setSeed(s); });
+      b.addEventListener("click", function () { tab("press"); setSeed(s); $("nav-press").focus(); });
       grid.appendChild(b);
     })(sheetStart + i);
   }
@@ -163,14 +163,18 @@ function sheet() {
 
 // ---------- about ----------
 function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
-function md(text) {
+function md(text, keepHeadings = false) {
   var out = [], list = false;
   esc(text).split(/\n/).forEach(function (line) {
     var l = line.trim();
     var inline = function (s) { return s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*(.+?)\*/g, "<i>$1</i>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2">$1</a>'); };
     if (/^- /.test(l)) { if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + inline(l.slice(2)) + "</li>"); return; }
     if (list) { out.push("</ul>"); list = false; }
-    if (/^#{1,6} /.test(l)) return; // headings in the file are replaced by the page's own
+    var heading = l.match(/^#{1,6} (.+)$/);
+    if (heading) {
+      if (keepHeadings) out.push("<h3>" + inline(heading[1]) + "</h3>");
+      return;
+    }
     if (/^<!--/.test(l) || !l) { out.push(""); return; }
     out.push("<p>" + inline(l) + "</p>");
   });
@@ -186,14 +190,31 @@ function repoURL() {
 function about() {
   var a = $("about");
   var rows = config.params.map(function (p) { return "<tr><td><code>" + esc(p.key) + "</code></td><td>" + esc(p.label || "") + "</td><td>" + (p.type === "range" ? esc(p.min + "–" + p.max) : esc(p.type)) + "</td><td>" + esc(p.reason || "") + "</td></tr>"; }).join("");
-  a.innerHTML = "<h1>" + esc(config.identity || "") + "</h1><p>" + esc(config.title || "") + "</p><h2>Manifesto</h2><div class=\"manifesto\" id=\"manifesto\">…</div><h2>The dials</h2><table><thead><tr><th>Key</th><th>Dial</th><th>Range</th><th>The identity's reason</th></tr></thead><tbody>" + rows + "</tbody></table><h2>How it's made</h2><div id=\"process\">…</div>";
-  fetch("manifesto.md", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { $("manifesto").innerHTML = md(t) || "<p>Not written yet.</p>"; });
+  a.innerHTML = `<h2>Final Manifesto</h2>
+    <div class="manifesto" id="manifesto">…</div>
+    <details id="earlier" hidden><summary>Earlier manifestos</summary><div id="earlier-text"></div></details>
+    <details><summary>Artwork controls</summary>
+      <table><thead><tr><th>Key</th><th>Control</th><th>Range</th><th>Purpose</th></tr></thead><tbody>${rows}</tbody></table>
+    </details>
+    <details><summary>Process</summary><div id="process">…</div></details>`;
+  fetch("manifesto.md", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) {
+    var heading = /^## Final Manifesto[ \t]*$/m.exec(t);
+    var earlier = heading ? t.slice(0, heading.index).replace(/^# Manifesto\s*/, "") : "";
+    $("manifesto").innerHTML = md(heading ? t.slice(heading.index + heading[0].length) : t) ||
+      "<p>The manifesto is unavailable.</p>";
+    $("earlier-text").innerHTML = md(earlier, true);
+    $("earlier").hidden = !earlier.trim();
+  });
   fetch("process.md", { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (t) { $("process").innerHTML = md(t) || "<p>Not written yet.</p>"; });
 }
 
 // ---------- tabs ----------
 function tab(name) {
-  document.querySelectorAll(".tabs button").forEach(function (b) { b.setAttribute("aria-selected", b.dataset.tab === name ? "true" : "false"); });
+  document.querySelectorAll(".tabs button").forEach(function (b) {
+    var selected = b.dataset.tab === name;
+    b.setAttribute("aria-selected", String(selected));
+    b.tabIndex = selected ? 0 : -1;
+  });
   ["press", "sheet", "about"].forEach(function (t) { $("tab-" + t).hidden = t !== name; });
   if (name === "sheet") sheet();
   if (name === "about") about();
@@ -206,9 +227,8 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   var h = readHash();
   config.params.forEach(function (p) { if (h[p.key] != null) values[p.key] = coerce(p, h[p.key]); });
   seed = String(h.seed || config.seed || 1);
-  $("identity").textContent = config.identity || "Untitled identity";
-  $("title").textContent = (config.title || "") + (config.paper && config.paper.name ? " · " + config.paper.name : "");
-  document.title = (config.identity || "Press") + " · " + (config.title || "Computationally Yours");
+  $("title").textContent = config.title || "The First Light";
+  $("paper-name").textContent = config.paper?.name || "";
   var repo = repoURL(); if (repo) $("repo-link").href = repo; else $("repo-link").remove();
   paper = page(config);
   $("stage").style.setProperty("--paper-ratio", paper.width / paper.height);
@@ -230,6 +250,19 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   $("sheet-prev").addEventListener("click", function () { sheetStart = Math.max(1, sheetStart - 20); sheet(); });
   $("sheet-next").addEventListener("click", function () { sheetStart += 20; sheet(); });
   document.querySelectorAll(".tabs button").forEach(function (b) { b.addEventListener("click", function () { tab(b.dataset.tab); }); });
+  document.querySelector(".tabs").addEventListener("keydown", function (e) {
+    var keys = ["ArrowLeft", "ArrowRight", "Home", "End"];
+    if (!keys.includes(e.key)) return;
+    var tabs = Array.from(this.querySelectorAll("button"));
+    var current = tabs.indexOf(e.target);
+    if (current < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var next = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 :
+      (current + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+    tab(tabs[next].dataset.tab);
+    tabs[next].focus();
+  });
   document.addEventListener("keydown", function (e) {
     if (e.target.matches("input, select, textarea")) return;
     if (e.key === "ArrowRight") $("seed-next").click();

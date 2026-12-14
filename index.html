@@ -3,24 +3,38 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Press · Computationally Yours</title>
-<meta name="description" content="A generative press: set the parameters, choose a seed, and print.">
-<link rel="stylesheet" href="press/press.css">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111110'/%3E%3Crect x='3' y='3' width='14' height='26' fill='%23f7f4ea'/%3E%3Crect x='19' y='3' width='10' height='12' fill='%23db261f'/%3E%3Crect x='19' y='17' width='10' height='12' fill='%23f7f4ea'/%3E%3C/svg%3E">
+<title>The First Light · Computationally Yours</title>
+<meta name="description" content="Edison returns to see what became of the filament. Explore the generative artwork, its editions, and the manifesto.">
+<meta name="theme-color" content="#10100f">
+<link rel="stylesheet" href="press/press.css?v=first-light1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2310100f'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23f5ebd9'/%3E%3C/svg%3E">
 </head>
 <body>
 <header class="top">
-  <div class="id"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><div><b id="identity">Loading…</b><span id="title"></span></div></div>
-  <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="press" aria-selected="true">Press</button>
-    <button role="tab" data-tab="sheet" aria-selected="false">Sheet</button>
-    <button role="tab" data-tab="about" aria-selected="false">About</button>
+  <span class="site-name"><span class="mark" aria-hidden="true"></span> Computationally Yours</span>
+  <nav class="tabs" role="tablist" aria-label="Exhibition">
+    <button type="button" role="tab" id="nav-press" data-tab="press" aria-controls="tab-press" aria-selected="true">Artwork</button>
+    <button type="button" role="tab" id="nav-sheet" data-tab="sheet" aria-controls="tab-sheet" aria-selected="false" tabindex="-1">Seed Gallery</button>
+    <button type="button" role="tab" id="nav-about" data-tab="about" aria-controls="tab-about" aria-selected="false" tabindex="-1">Manifesto</button>
   </nav>
 </header>
 
 <main>
-  <section id="tab-press" class="tab press">
-    <aside class="controls">
+  <div class="intro">
+    <h1 id="title">The First Light</h1>
+    <p>Edison returns to see what became of the filament.</p>
+  </div>
+
+  <section id="tab-press" class="tab press" role="tabpanel" aria-labelledby="nav-press">
+    <figure class="stage-wrap">
+      <div class="stage" id="stage" aria-live="polite"></div>
+      <figcaption class="bar">
+        <span class="status" id="status"></span>
+        <span class="print-size" id="paper-name"></span>
+      </figcaption>
+    </figure>
+    <aside class="controls" aria-labelledby="controls-title">
+      <h2 id="controls-title">Artwork controls</h2>
       <div class="seedbox">
         <label for="seed">Seed</label>
         <div class="seedrow">
@@ -31,35 +45,37 @@
         </div>
       </div>
       <div id="params"></div>
-      <button type="button" class="ghost" id="replay">Replay animation</button>
-      <button type="button" class="ghost" id="reset">Reset to defaults</button>
-    </aside>
-    <div class="stage-wrap">
-      <div class="stage" id="stage" aria-live="polite"></div>
-      <div class="bar">
-        <span class="status" id="status"></span>
-        <span class="actions">
-          <button type="button" class="primary" id="dl-svg">Download SVG</button>
-          <span class="png"><button type="button" id="dl-png">Download PNG</button><select id="ppi" aria-label="PNG resolution"><option value="72">screen</option><option value="150">150 PPI</option><option value="300" selected>300 PPI</option></select></span>
-          <button type="button" id="copy-link">Copy link</button>
-        </span>
+      <div class="control-actions">
+        <button type="button" id="replay">Replay animation</button>
+        <button type="button" id="reset">Reset to defaults</button>
       </div>
-    </div>
+      <div class="print">
+        <h3>Downloads</h3>
+        <div class="png">
+          <button type="button" class="primary" id="dl-png">Download PNG</button>
+          <select id="ppi" aria-label="PNG resolution"><option value="72">Screen</option><option value="150">150 DPI</option><option value="300" selected>300 DPI</option></select>
+        </div>
+        <div class="control-actions">
+          <button type="button" id="dl-svg">Download SVG</button>
+          <button type="button" id="copy-link">Copy link</button>
+        </div>
+      </div>
+    </aside>
   </section>
 
-  <section id="tab-sheet" class="tab sheet" hidden>
-    <div class="sheet-head"><p>Twenty seeds with the current parameters. Choose one to open it in the press.</p><span><button type="button" id="sheet-prev">← Previous 20</button><button type="button" id="sheet-next">Next 20 →</button></span></div>
+  <section id="tab-sheet" class="tab sheet" role="tabpanel" aria-labelledby="nav-sheet" hidden>
+    <div class="sheet-head"><h2>Seed Gallery</h2><span><button type="button" id="sheet-prev">← Previous 20</button><button type="button" id="sheet-next">Next 20 →</button></span></div>
     <div class="grid" id="grid"></div>
   </section>
 
-  <section id="tab-about" class="tab about" hidden>
+  <section id="tab-about" class="tab about" role="tabpanel" aria-labelledby="nav-about" hidden>
     <article id="about"></article>
   </section>
 </main>
 
-<footer class="foot"><span>A generative press · Computationally Yours · Srishti Manipal Institute · Interim 2026</span><a id="repo-link" href="#">Repository</a></footer>
+<footer class="foot"><span>computationally yours, nehan faraz</span><a id="repo-link" href="#">Repository</a></footer>
 
 <script src="press/vendor/p5-1.11.11.min.js"></script>
-<script type="module" src="press/press.js?v=sliders2"></script>
+<script type="module" src="press/press.js?v=first-light1"></script>
 </body>
 </html>
