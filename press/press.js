@@ -1,8 +1,8 @@
 // The press: controls built from config/params.json, a live preview,
 // seeds, a contact sheet, and downloads. You shouldn't need to edit this
 // file; your rules live in src/system.js and your dials in config/params.json.
-import { render, defaults, fileName, page } from "./core.js?v=monochrome1";
-import { createSketch } from "./sketch.js?v=monochrome2";
+import { render, defaults, fileName, page } from "./core.js?v=sliders2";
+import { createSketch } from "./sketch.js?v=sliders2";
 
 var $ = function (id) { return document.getElementById(id); };
 var config, values, seed, sheetStart = 1, timer, sketch, paper;
@@ -14,7 +14,14 @@ function readHash() {
 }
 function coerce(p, raw) {
   if (p.type === "toggle") return raw === true || raw === "true" || raw === "1";
-  if (p.type === "range" || p.type === "number") { var n = parseFloat(raw); return isNaN(n) ? p.value : n; }
+  if (p.type === "range" || p.type === "number") {
+    var n = parseFloat(raw);
+    if (!Number.isFinite(n)) return p.value;
+    if (p.type === "number") return n;
+    var step = p.step || 1;
+    var snapped = p.min + Math.round((n - p.min) / step) * step;
+    return Math.max(p.min, Math.min(p.max, snapped));
+  }
   return raw;
 }
 function writeHash() {
@@ -52,6 +59,9 @@ function control(p) {
       inputs.forEach(function (o) { if (o !== inp && o.type !== "checkbox") o.value = values[p.key]; });
       schedule();
     });
+    if (p.type === "range" && inp.type === "number") {
+      inp.addEventListener("change", function () { inp.value = values[p.key]; });
+    }
   });
   return wrap;
 }
@@ -61,9 +71,15 @@ function buildControls() {
 }
 
 // ---------- render ----------
-function schedule() { clearTimeout(timer); timer = setTimeout(draw, 30); }
-function draw() {
-  var count = sketch.update(values, seed);
+function schedule() {
+  clearTimeout(timer);
+  timer = setTimeout(function () { draw(false); }, 30);
+}
+function draw(animate = true) {
+  config.params.forEach(function (p) {
+    if (p.palettes) $("p-" + p.key).closest(".param").hidden = !p.palettes.includes(values.palette);
+  });
+  var count = sketch.update(values, seed, animate);
   $("status").textContent = "seed " + seed + " · " + count + " strands · " + paper.width + " × " + paper.height + " mm";
   $("seed").value = seed;
   writeHash();
@@ -115,7 +131,8 @@ async function downloadPNG() {
   var w = Math.round(paper.width / 25.4 * ppi), h = Math.round(paper.height / 25.4 * ppi);
   if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
   var btn = $("dl-png"), old = btn.textContent;
-  var name = fileName(config, values, seed, 1) + "_" + ppi + "ppi.png";
+  var glow = values.palette === "Colour" ? "" : "_glow-" + values.glow;
+  var name = fileName(config, values, seed, 1) + glow + "_" + ppi + "ppi.png";
   btn.textContent = "Rendering…";
   btn.disabled = true;
   try {

@@ -3,7 +3,9 @@ export function draw(pen, p, chance, page) {
   const size = Math.min(page.width, page.height);
   const centerX = page.width / 2;
   const centerY = page.height / 2;
-  const span = size * chance.range(0.25, 0.64);
+  const spanScale = [0.65, 0.82, 1, 1.17, 1.34, 1.52, 1.72, 1.94][p.span - 1] ?? 1;
+  const thickness = [0.5, 0.75, 1, 1.35, 1.75, 2.15, 2.6, 3.1][p.thickness - 1] ?? 1;
+  const span = size * chance.range(0.25, 0.64) * spanScale;
   const radius = size * chance.range(0.045, 0.17);
   const turns = chance.range(2.2, 9.5);
   const tension = chance.range(0.65, 1.65);
@@ -18,7 +20,8 @@ export function draw(pen, p, chance, page) {
   const sinAngle = Math.sin(angle);
   const tailSteps = 24;
   const strands = [];
-  const monochrome = p.palette === "Monochrome";
+  const monochromeInk = p.palette === "Monochrome" ? "#d6d6d6" :
+    p.palette === "Black on White" ? "#242424" : null;
   let furthestX = 0;
   let furthestY = 0;
 
@@ -67,9 +70,9 @@ export function draw(pen, p, chance, page) {
 
     const colour = blue ? (strand % 10 === 0 ? '#43bcff' : '#198be1') :
       (strand % 7 === 0 ? '#ffc068' : strand % 3 === 0 ? '#ed681b' : '#ff8b2c');
-    strands.push({ points, colour: monochrome ? '#d6d6d6' : colour,
-      layer: monochrome ? 'filament' : blue ? 'blue-lines' : 'orange-lines',
-      weight: strand % 8 === 0 ? 0.43 : 0.25 });
+    strands.push({ points, colour: monochromeInk || colour,
+      layer: monochromeInk ? 'filament' : blue ? 'blue-lines' : 'orange-lines',
+      weight: (strand % 8 === 0 ? 0.43 : 0.25) * thickness });
   }
 
   // Keep the same fit so widening the fans does not move the coil.

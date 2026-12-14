@@ -14,9 +14,40 @@
       "key": "palette",
       "label": "Palette",
       "type": "select",
-      "options": ["Colour", "Monochrome"],
-      "value": "Colour",
-      "reason": "Compare the same filament in colour and in white on black."
+      "options": ["Colour", "Monochrome", "Black on White"],
+      "value": "Monochrome",
+      "reason": "Compare the same filament in colour, white on black, and black on white."
+    },
+    {
+      "key": "thickness",
+      "label": "Strand thickness",
+      "type": "range",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 4,
+      "reason": "From fine threads to heavier wire."
+    },
+    {
+      "key": "span",
+      "label": "Coil span",
+      "type": "range",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 4,
+      "reason": "From a compact coil to wider spacing between its ends."
+    },
+    {
+      "key": "glow",
+      "label": "Glow strength",
+      "type": "range",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "value": 4,
+      "palettes": ["Monochrome", "Black on White"],
+      "reason": "From no halo to a brighter, broader halo."
     }
   ]
 }

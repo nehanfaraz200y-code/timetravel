@@ -1,4 +1,4 @@
-import { drawPage } from "./core.js?v=monochrome1";
+import { drawPage } from "./core.js?v=sliders2";
 
 const REVEAL_SECONDS = 4.5;
 
@@ -73,9 +73,9 @@ function paintCurrents(context, page, background, time, monochrome) {
   context.restore();
 }
 
-function paintHalo(context, strand, progress, pixelsPerMm) {
+function paintHalo(context, strand, progress, pixelsPerMm, whitePaper, strength) {
   const { points, coil } = strand;
-  if (!coil) return;
+  if (!coil || !strength) return;
   const [first, end] = coil;
   const last = Math.min(end, Math.floor(progress * (points.length - 1)));
   if (last <= first) return;
@@ -85,22 +85,28 @@ function paintHalo(context, strand, progress, pixelsPerMm) {
   context.beginPath();
   context.moveTo(...points[first]);
   for (let i = first + 1; i <= last; i++) context.lineTo(...points[i]);
-  context.shadowColor = "#ffffff";
-  context.shadowBlur = pixelsPerMm * 19;
-  context.lineWidth = 7;
-  context.strokeStyle = "rgba(255,255,255,0.24)";
+  const rgb = whitePaper ? "0,0,0" : "255,255,255";
+  context.shadowColor = "rgb(" + rgb + ")";
+  const spread = Math.sqrt(strength);
+  context.shadowBlur = pixelsPerMm * 19 * spread;
+  context.lineWidth = 7 * spread;
+  context.strokeStyle = "rgba(" + rgb + "," + (whitePaper ? 0.18 : 0.24) * strength + ")";
   context.stroke();
-  context.shadowBlur = pixelsPerMm * 7;
+  context.shadowBlur = pixelsPerMm * 7 * spread;
   context.lineWidth = 1;
-  context.strokeStyle = "rgba(255,255,255,0.88)";
+  context.strokeStyle = "rgba(" + rgb + "," + Math.min(0.98, 0.88 * strength) + ")";
   context.stroke();
   context.restore();
 }
 
-function paint(surface, page, background, strands, seconds, monochrome) {
+function paint(surface, page, background, strands, seconds, values) {
+  const { palette, glow } = values;
+  const whitePaper = palette === "Black on White";
+  const monochrome = whitePaper || palette === "Monochrome";
+  const paperColour = whitePaper ? "#ffffff" : monochrome ? "#000000" : background;
   surface.push();
   surface.scale(surface.width / page.width, surface.height / page.height);
-  paintCurrents(surface.drawingContext, page, monochrome ? "#000000" : background, seconds, monochrome);
+  paintCurrents(surface.drawingContext, page, paperColour, seconds, monochrome);
   surface.noFill();
   surface.strokeCap(surface.ROUND);
   surface.strokeJoin(surface.ROUND);
@@ -121,7 +127,10 @@ function paint(surface, page, background, strands, seconds, monochrome) {
     }
     surface.endShape();
   }
-  if (monochrome) paintHalo(surface.drawingContext, strands[0], progress, surface.width / page.width);
+  if (monochrome) {
+    const strength = [0, 0.45, 1, 1.35, 1.7, 2, 2.35, 2.75][glow - 1] ?? 1;
+    paintHalo(surface.drawingContext, strands[0], progress, surface.width / page.width, whitePaper, strength);
+  }
   surface.pop();
 }
 
@@ -130,7 +139,7 @@ export function createSketch(mount, page, background) {
   return new Promise(function (resolve, reject) {
     new window.p5(function (p) {
       let strands = [];
-      let monochrome = false;
+      let settings;
       let start = 0;
 
       function replay() {
@@ -146,12 +155,15 @@ export function createSketch(mount, page, background) {
           p.frameRate(24);
           p.noLoop();
           resolve({
-            update(values, seed) {
+            update(values, seed, animate) {
               strands = strandsFor(values, seed, page);
-              monochrome = values.palette === "Monochrome";
-              canvas.elt.setAttribute("aria-label", monochrome ?
-                "Glowing white filament on black" : "Seeded orange and blue filament");
-              if (reducedMotion.matches) {
+              settings = { ...values };
+              const palette = settings.palette;
+              canvas.elt.setAttribute("aria-label", palette === "Black on White" ?
+                "Black filament with a soft gray halo on white" : palette === "Monochrome" ?
+                  "White filament on black" :
+                  "Seeded orange and blue filament");
+              if (!animate || reducedMotion.matches) {
                 start = performance.now() - REVEAL_SECONDS * 1000;
                 p.noLoop();
                 p.redraw();
@@ -165,8 +177,7 @@ export function createSketch(mount, page, background) {
               const print = p.createGraphics(width, height);
               try {
                 print.pixelDensity(1);
-                paint(print, page, background, strandsFor(values, seed, page), REVEAL_SECONDS,
-                  values.palette === "Monochrome");
+                paint(print, page, background, strandsFor(values, seed, page), REVEAL_SECONDS, values);
                 return await new Promise(function (done) { print.canvas.toBlob(done, "image/png"); });
               } finally {
                 print.remove();
@@ -179,10 +190,10 @@ export function createSketch(mount, page, background) {
       };
 
       p.draw = function () {
-        if (!strands.length) return;
+        if (!strands.length || document.hidden) return;
         const elapsed = Math.min(REVEAL_SECONDS, (performance.now() - start) / 1000);
-        if (!document.hidden) paint(p, page, background, strands, elapsed, monochrome);
-        if (elapsed >= REVEAL_SECONDS && !document.hidden) p.noLoop();
+        paint(p, page, background, strands, elapsed, settings);
+        if (elapsed >= REVEAL_SECONDS) p.noLoop();
       };
     }, mount);
   });
