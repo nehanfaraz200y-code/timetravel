@@ -13,3 +13,11 @@ Humans, you look at Mars and see a second chance. I look at you and see the dang
 ### Thomas Edison — Follow the light
 
 I came to see what became of the light I helped bring into the world. I find it everywhere: in cities, screens, and objects I cannot yet name. Streets shine through the night, and tiny lights carry messages across distances I once struggled to imagine. Like a moth, I follow each unfamiliar glow, curious about where it will lead me. I want to understand the hands and minds that carried these ideas forward, transforming a filament into possibilities beyond my own vision. Each new light raises another question. I have travelled through time to keep learning, watching, and wondering still.
+
+## Final Manifesto
+
+I have come back to see what became of the filament I once worked on. I remember how much effort went into keeping a thin strand glowing long enough to be useful. Now I watch someone walk into a dark room, touch a switch, and carry on with their evening. They hardly pause.
+
+That ordinary gesture is what I travelled here to see. In my time, the glow of a filament was something we gathered around to watch. Today, light is there when you read after dark, find your way home, or leave a lamp on for someone who hasn’t returned yet.
+
+I want you to look at the light you live with and notice its past. Picture that small coil, and then think of all the people who carried its possibilities forward. I came back to visit an invention. I found it woven into the way you live.
