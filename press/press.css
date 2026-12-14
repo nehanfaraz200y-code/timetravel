@@ -138,10 +138,19 @@ main { flex: 1; }
 }
 
 .press {
+  --controls-min: 250px;
+  --controls-width: 320px;
+  --column-gap: clamp(16px, 3vw, 36px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(var(--controls-min), var(--controls-width));
   align-items: start;
-  gap: clamp(16px, 3vw, 36px);
+  gap: var(--column-gap);
+}
+
+.press.is-landscape {
+  --controls-min: 210px;
+  --controls-width: 224px;
+  --column-gap: clamp(14px, 2vw, 26px);
 }
 
 .stage-wrap {
@@ -159,6 +168,11 @@ main { flex: 1; }
   padding: clamp(14px, 2.5vw, 34px);
   background: radial-gradient(ellipse at 50% 40%, #211f1a 0%, #141311 54%, #0b0b0a 100%);
   overflow: hidden;
+}
+
+.is-landscape .stage {
+  --preview-height: min(78svh, 800px);
+  padding: clamp(9px, 1.1vw, 17px);
 }
 
 .stage canvas {
@@ -245,6 +259,13 @@ main { flex: 1; }
 .png { margin-top: 8px; }
 .png button { flex: 1; font-size: 13px; }
 .print { margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--rule); }
+
+.is-landscape .controls { padding: 14px; }
+.is-landscape .controls h2 { margin-bottom: 14px; font-size: 26px; }
+.is-landscape .param { padding-block: 8px; }
+.is-landscape .param .reason { display: none; }
+.is-landscape .control-actions button { padding-inline: 6px; font-size: 11px; }
+.is-landscape .print { margin-top: 12px; padding-top: 11px; }
 
 .sheet-head, .foot {
   display: flex;

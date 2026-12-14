@@ -5,7 +5,9 @@ export function draw(pen, p, chance, page) {
   const centerY = page.height / 2;
   const spanScale = [0.65, 0.82, 1, 1.17, 1.34, 1.52, 1.72, 1.94][p.span - 1] ?? 1;
   const thickness = [0.5, 0.75, 1, 1.35, 1.75, 2.15, 2.6, 3.1][p.thickness - 1] ?? 1;
-  const span = size * chance.range(0.25, 0.64) * spanScale;
+  // Give the coil a little more room across the landscape sheet.
+  const formatScale = page.width > page.height ? 1.14 : 1;
+  const span = size * chance.range(0.25, 0.64) * spanScale * formatScale;
   const radius = size * chance.range(0.045, 0.17);
   const turns = chance.range(2.2, 9.5);
   const tension = chance.range(0.65, 1.65);

@@ -12,6 +12,14 @@
   "seed": 1,
   "params": [
     {
+      "key": "format",
+      "label": "Paper format",
+      "type": "select",
+      "options": ["Portrait", "Landscape"],
+      "value": "Landscape",
+      "reason": "Give the strands more distance to travel in landscape."
+    },
+    {
       "key": "palette",
       "label": "Palette",
       "type": "select",

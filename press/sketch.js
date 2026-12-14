@@ -1,4 +1,4 @@
-import { drawPage } from "./core.js?v=sliders2";
+import { drawPage } from "./core.js?v=landscape1";
 
 const REVEAL_SECONDS = 4.5;
 
@@ -22,14 +22,17 @@ function strandsFor(values, seed, page) {
 
 // The moving currents are part of the screen print. The plotter gets the filament.
 function paintCurrents(context, page, background, time, monochrome) {
-  const width = 240, height = 340;
+  const height = 340;
+  // On wider paper, add vertical currents at the same spacing instead of stretching them.
+  const width = page.width > page.height ? height * page.width / page.height : 240;
+  const groups = Math.round(28 * width / 240);
   context.save();
   context.scale(page.width / width, page.height / height);
   context.fillStyle = background;
   context.fillRect(0, 0, width, height);
 
-  for (let group = 0; group < 28; group++) {
-    const base = (group + 0.5) / 28 * width;
+  for (let group = 0; group < groups; group++) {
+    const base = (group + 0.5) / groups * width;
     const phase = group * 1.71;
     for (let strand = 0; strand < 5; strand++) {
       const offset = (strand - 2) * 1.05;
@@ -135,6 +138,7 @@ function paint(surface, page, background, strands, seconds, values) {
 }
 
 export function createSketch(mount, page, background) {
+  const previewWidth = 960;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   return new Promise(function (resolve, reject) {
     new window.p5(function (p) {
@@ -150,12 +154,16 @@ export function createSketch(mount, page, background) {
       p.setup = function () {
         try {
           p.pixelDensity(1);
-          const canvas = p.createCanvas(960, Math.round(960 * page.height / page.width));
+          const canvas = p.createCanvas(previewWidth, Math.round(previewWidth * page.height / page.width));
           canvas.elt.setAttribute("role", "img");
           p.frameRate(24);
           p.noLoop();
           resolve({
-            update(values, seed, animate) {
+            update(values, seed, animate, nextPage = page) {
+              if (page.width !== nextPage.width || page.height !== nextPage.height) {
+                p.resizeCanvas(previewWidth, Math.round(previewWidth * nextPage.height / nextPage.width), true);
+              }
+              page = nextPage;
               strands = strandsFor(values, seed, page);
               settings = { ...values };
               const palette = settings.palette;
@@ -173,11 +181,11 @@ export function createSketch(mount, page, background) {
               return strands.length;
             },
             replay,
-            async png(width, height, values, seed) {
+            async png(width, height, values, seed, printPage = page) {
               const print = p.createGraphics(width, height);
               try {
                 print.pixelDensity(1);
-                paint(print, page, background, strandsFor(values, seed, page), REVEAL_SECONDS, values);
+                paint(print, printPage, background, strandsFor(values, seed, printPage), REVEAL_SECONDS, values);
                 return await new Promise(function (done) { print.canvas.toBlob(done, "image/png"); });
               } finally {
                 print.remove();

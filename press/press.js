@@ -1,11 +1,11 @@
 // The press: controls built from config/params.json, a live preview,
 // seeds, a contact sheet, and downloads. You shouldn't need to edit this
 // file; your rules live in src/system.js and your dials in config/params.json.
-import { render, defaults, fileName, page } from "./core.js?v=sliders2";
-import { createSketch } from "./sketch.js?v=sliders2";
+import { render, defaults, fileName, page } from "./core.js?v=landscape1";
+import { createSketch } from "./sketch.js?v=landscape1";
 
 var $ = function (id) { return document.getElementById(id); };
-var config, values, seed, sheetStart = 1, timer, sketch, paper;
+var config, values, seed, sheetStart = 1, timer, sketch;
 
 function readHash() {
   var h = new URLSearchParams(location.hash.slice(1)), v = {};
@@ -79,7 +79,12 @@ function draw(animate = true) {
   config.params.forEach(function (p) {
     if (p.palettes) $("p-" + p.key).closest(".param").hidden = !p.palettes.includes(values.palette);
   });
-  var count = sketch.update(values, seed, animate);
+  var paper = page(config, values);
+  $("stage").style.setProperty("--paper-ratio", paper.width / paper.height);
+  var orientation = paper.width > paper.height ? "landscape" : "portrait";
+  $("tab-press").classList.toggle("is-landscape", orientation === "landscape");
+  $("paper-name").textContent = (config.paper?.name || "") + " " + orientation;
+  var count = sketch.update(values, seed, animate, paper);
   $("status").textContent = "seed " + seed + " · " + count + " strands · " + paper.width + " × " + paper.height + " mm";
   $("seed").value = seed;
   writeHash();
@@ -128,6 +133,7 @@ async function setPngResolution(blob, ppi) {
 
 async function downloadPNG() {
   var ppi = +$("ppi").value;
+  var paper = page(config, values);
   var w = Math.round(paper.width / 25.4 * ppi), h = Math.round(paper.height / 25.4 * ppi);
   if (w * h > 60e6 && !confirm("That's " + Math.round(w * h / 1e6) + " megapixels and may take a while. Continue?")) return;
   var btn = $("dl-png"), old = btn.textContent;
@@ -136,7 +142,7 @@ async function downloadPNG() {
   btn.textContent = "Rendering…";
   btn.disabled = true;
   try {
-    var blob = await sketch.png(w, h, values, seed);
+    var blob = await sketch.png(w, h, values, seed, paper);
     if (!blob) throw new Error("Image encoding failed");
     save(await setPngResolution(blob, ppi), name);
   } catch (error) {
@@ -228,11 +234,8 @@ fetch("config/params.json", { cache: "no-store" }).then(function (r) { return r.
   config.params.forEach(function (p) { if (h[p.key] != null) values[p.key] = coerce(p, h[p.key]); });
   seed = String(h.seed || config.seed || 1);
   $("title").textContent = config.title || "The First Light";
-  $("paper-name").textContent = config.paper?.name || "";
   var repo = repoURL(); if (repo) $("repo-link").href = repo; else $("repo-link").remove();
-  paper = page(config);
-  $("stage").style.setProperty("--paper-ratio", paper.width / paper.height);
-  sketch = await createSketch($("stage"), paper, config.background || "#071425");
+  sketch = await createSketch($("stage"), page(config, values), config.background || "#071425");
   buildControls();
   draw();
 
