@@ -22,4 +22,4 @@ That ordinary gesture is what I travelled here to see. In my time, the glow of a
 
 I want you to look at the light you live with and notice its past. Picture that small coil, and then think of all the people who carried its possibilities forward. I came back to visit an invention. I found it woven into the way you live.
 
-computationally yours, nehan faraz
+computationally yours, Thomas Alva Edisson.
