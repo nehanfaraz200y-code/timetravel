@@ -9,6 +9,8 @@ Srishti Manipal Institute, Interim 2026.
 
 ## The work
 
+[The First Light · Project journey](https://nehanfaraz200y-code.github.io/timetravel/journey/)
+
 [Two or three sentences on what the system makes and the artefact in the exhibition.]
 
 ## Manifesto
